@@ -2,7 +2,7 @@ import { checked, InfluencerError, type InfluencerContext } from "../serverConte
 import { attachments, conversation } from "../repositories/communicationServerRepository";
 import { communicationHtml, communicationText, validateCommunication, validateResponse } from "../communicationValidation";
 
-export function emailConfigured() { return Boolean(process.env.RESEND_API_KEY && process.env.INFLUENCER_REPLY_DOMAIN); }
+export function emailConfigured() { return Boolean(process.env.RESEND_API_KEY && process.env.INFLUENCER_REPLY_DOMAIN && process.env.INFLUENCER_WEBHOOK_SECRET); }
 export async function saveCommunication(ctx:InfluencerContext,input:Record<string,unknown>) {
  if(!ctx.isSuper) throw new InfluencerError("Super admin access is required.",403);
  const values=validateCommunication(input);
@@ -56,8 +56,14 @@ export async function processInfluencerOutbox(ctx:Pick<InfluencerContext,"db"|"s
     const portal=`https://${ctx.site.primaryHostname}/my-influencer-communications?thread=${thread.id}`;
     const details=Object.entries(thread.details||{}).filter(([,value])=>Boolean(value)).map(([label,value])=>`<p><strong>${communicationText(label).replaceAll("_"," ")}:</strong> ${communicationText(value)}</p>`).join("");
     const deadline=thread.deadline?`<p>Response requested by ${communicationText(thread.deadline)}.</p>`:"";
-    const payload={from:process.env.INFLUENCER_FROM_EMAIL||process.env.RESEND_FROM_EMAIL||"Seattle Desi TV <updates@seattledesitv.com>",to:[item.recipient_email],reply_to:`reply+${thread.reply_token}@${process.env.INFLUENCER_REPLY_DOMAIN}`,subject:item.subject,
-     html:`<div style="max-width:640px;font-family:Arial,sans-serif;line-height:1.6">${communicationHtml(message.body_html)}${details}${deadline}<p><a href="${portal}">View conversation and respond</a></p><p><a href="https://${ctx.site.primaryHostname}/my-influencer-profile">Manage your contact preferences</a></p></div>`,
+    const priorInbound=checked(await ctx.db.from("influencer_messages").select("provider_id").eq("conversation_id",thread.id).eq("direction","inbound").not("provider_id","is",null).order("created_at",{ascending:false}).limit(1));
+    let replyHeaders:Record<string,string>={};
+    if(priorInbound[0]?.provider_id) {
+     const prior=await fetch(`https://api.resend.com/emails/receiving/${priorInbound[0].provider_id}`,{headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY}`},signal:AbortSignal.timeout(10000)});
+     if(prior.ok){const email=await prior.json();if(email.message_id)replyHeaders={"In-Reply-To":email.message_id,References:email.message_id};}
+    }
+    const payload={headers:replyHeaders,from:process.env.INFLUENCER_FROM_EMAIL||process.env.RESEND_FROM_EMAIL||"Seattle Desi TV <updates@seattledesitv.com>",to:[item.recipient_email],reply_to:`reply+${thread.reply_token}@${process.env.INFLUENCER_REPLY_DOMAIN}`,subject:item.subject,
+     html:`<div style="max-width:640px;font-family:Arial,sans-serif;line-height:1.6">${communicationHtml(message.body_html).replace(/<img /g,'<img style="max-width:100%;height:auto;display:block" ')}${details}${deadline}<p><a href="${portal}">View conversation and respond</a></p><p><a href="https://${ctx.site.primaryHostname}/my-influencer-profile">Manage your contact preferences</a></p></div>`,
      text:`${communicationText(message.body_html)}\n\nView and respond: ${portal}`,attachments:emailAttachments};
     checked(await ctx.db.from("influencer_email_outbox").update({payload}).eq("id",item.id).is("payload",null));
     item.payload=checked(await ctx.db.from("influencer_email_outbox").select("payload").eq("id",item.id).single()).payload;

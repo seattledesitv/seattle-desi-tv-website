@@ -44,8 +44,12 @@ do $$ begin
 end $$;
 reset role;
 select set_config('request.jwt.claim.role','service_role',false);
+insert into public.influencer_profiles(id,site_id,email,full_name,status,receive_collaborations,email_suppressed) values
+('55555555-5555-5555-5555-555555555555','10000000-0000-0000-0000-000000000001','optout@example.com','Opted out','approved',false,false),
+('66666666-6666-6666-6666-666666666666','10000000-0000-0000-0000-000000000001','pending@example.com','Pending','pending',true,false),
+('77777777-7777-7777-7777-777777777777','10000000-0000-0000-0000-000000000001','bounce@example.com','Suppressed','approved',true,true);
 insert into public.influencer_communications(id,site_id,created_by,subject,body_html,kind,selected_ids) values
-('44444444-4444-4444-4444-444444444444','10000000-0000-0000-0000-000000000001','dddddddd-dddd-dddd-dddd-dddddddddddd','Hello creators','<p>Private collaboration</p>','collaboration',array['11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222','33333333-3333-3333-3333-333333333333']::uuid[]);
+('44444444-4444-4444-4444-444444444444','10000000-0000-0000-0000-000000000001','dddddddd-dddd-dddd-dddd-dddddddddddd','Hello creators','<p>Private collaboration</p>','collaboration',array['11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222','33333333-3333-3333-3333-333333333333','55555555-5555-5555-5555-555555555555','66666666-6666-6666-6666-666666666666','77777777-7777-7777-7777-777777777777']::uuid[]);
 do $$ declare n integer;begin
  n:=public.queue_influencer_communication('44444444-4444-4444-4444-444444444444','10000000-0000-0000-0000-000000000001');
  if n<>2 then raise exception 'Wrong recipient count or market leakage';end if;
@@ -79,6 +83,13 @@ do $$ declare item public.influencer_email_outbox;next_item public.influencer_em
  select id into tid from public.influencer_conversations where profile_id='11111111-1111-1111-1111-111111111111';
  mid:=public.persist_influencer_reply(tid,'10000000-0000-0000-0000-000000000001','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','inbound','Interested','{}','interested','{}');
  if (select response_status from public.influencer_conversations where id=tid)<>'interested' or not exists(select 1 from public.influencer_messages where id=mid) then raise exception 'Reply transaction failed';end if;
+end $$;
+do $$ declare old_delivery uuid;first_retry uuid;second_retry uuid;begin
+ select id into old_delivery from public.influencer_email_outbox where state='sending' limit 1;
+ update public.influencer_email_outbox set state='failed' where id=old_delivery;
+ first_retry:=public.retry_influencer_delivery(old_delivery,'10000000-0000-0000-0000-000000000001','dddddddd-dddd-dddd-dddd-dddddddddddd');
+ second_retry:=public.retry_influencer_delivery(old_delivery,'10000000-0000-0000-0000-000000000001','dddddddd-dddd-dddd-dddd-dddddddddddd');
+ if first_retry is null or first_retry<>second_retry then raise exception 'Explicit retry duplicated delivery';end if;
 end $$;
 \ir ../supabase/migrations/20261206150000_influencer_profiles_and_communications.sql
 do $$ begin if (select count(*) from public.influencer_conversations)<>2 then raise exception 'Repeat migration lost history';end if;end $$;

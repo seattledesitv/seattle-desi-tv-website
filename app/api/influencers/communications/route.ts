@@ -36,6 +36,7 @@ export async function POST(request:Request) {
    const count=checked(await ctx.db.rpc("queue_influencer_communication",{campaign_id:input.id,target_site_id:ctx.site.id}));
    return Response.json({queued:count});
   }
+  if(input.action==="retry") {const id=checked(await ctx.db.rpc("retry_influencer_delivery",{delivery_id:input.id,target_site_id:ctx.site.id,actor_id:ctx.user.id}));return Response.json({id});}
   if(input.action==="process") return Response.json(await processInfluencerOutbox(ctx));
   if(input.action==="test") {
    if(!emailConfigured()) throw new InfluencerError("Configure the influencer reply domain before sending.",503);

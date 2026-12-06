@@ -18,7 +18,7 @@ export function validateCommunication(input: Record<string,unknown>) {
   if(communicationText(body_html).length<5) throw Error("Add at least five characters of message text.");
   if(!communicationKinds.includes(input.kind as CommunicationKind)) throw Error("Choose a communication type.");
   const ids=Array.isArray(input.selected_ids)?[...new Set(input.selected_ids.map(String))]:[];
-  const uuid=/^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
+  const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
   if(ids.length>1000||ids.some(id=>!uuid.test(id))) throw Error("Choose up to 1000 valid influencer profiles.");
   const attachment_ids=Array.isArray(input.attachment_ids)?[...new Set(input.attachment_ids.map(String))]:[];
   if(attachment_ids.length>5||attachment_ids.some(id=>!uuid.test(id))) throw Error("Attach up to five files.");

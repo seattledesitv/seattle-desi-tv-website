@@ -26,7 +26,7 @@ begin
  if admin_access then return new; end if;
  if tg_op='INSERT' then
    if new.user_id is distinct from auth.uid() or not exists(select 1 from auth.users u where u.id=auth.uid() and u.email_confirmed_at is not null and lower(u.email)=lower(new.email)) then raise exception 'Verified profile ownership is required' using errcode='42501'; end if;
-   if new.status is distinct from 'pending' or new.display_order<>1000 or new.email_suppressed then raise exception 'Profile approval and ordering require an administrator' using errcode='42501'; end if;
+   if new.status is distinct from 'pending' or new.display_order<>1000 or new.email_suppressed or new.approved_by is not null or new.approved_at is not null then raise exception 'Profile approval and ordering require an administrator' using errcode='42501'; end if;
  else
    if not public.influencer_owns_profile(old.id) then raise exception 'Profile ownership is required' using errcode='42501'; end if;
    if (to_jsonb(new)-array['full_name','city','bio','instagram_url','tiktok_url','youtube_url','website_url','photo_url','niche','follower_count','public_listing','receive_announcements','receive_collaborations','updated_at']) is distinct from (to_jsonb(old)-array['full_name','city','bio','instagram_url','tiktok_url','youtube_url','website_url','photo_url','niche','follower_count','public_listing','receive_announcements','receive_collaborations','updated_at']) then raise exception 'Account, approval and ordering fields require an administrator' using errcode='42501'; end if;
@@ -65,7 +65,7 @@ create table if not exists public.influencer_email_outbox (
  site_id uuid not null references public.sites(id), recipient_email text not null, subject text not null,
  state text not null default 'queued' check(state in ('queued','sending','sent','delivered','bounced','complained','failed','uncertain','cancelled')),
  provider_id text unique, attempts integer not null default 0, first_attempt_at timestamptz, lease_until timestamptz,
- error_message text, payload jsonb, created_at timestamptz not null default now(), sent_at timestamptz, delivered_at timestamptz
+ error_message text, payload jsonb, retried_as uuid, created_at timestamptz not null default now(), sent_at timestamptz, delivered_at timestamptz
 );
 create table if not exists public.influencer_communication_assets (
  id uuid primary key default gen_random_uuid(), site_id uuid not null references public.sites(id), created_by uuid references auth.users(id),
@@ -165,5 +165,24 @@ begin
 end; $$;
 revoke all on function public.persist_influencer_reply(uuid,uuid,uuid,text,text,uuid[],text,jsonb) from public,anon,authenticated;
 grant execute on function public.persist_influencer_reply(uuid,uuid,uuid,text,text,uuid[],text,jsonb) to service_role;
+
+
+create or replace function public.retry_influencer_delivery(delivery_id uuid,target_site_id uuid,actor_id uuid) returns uuid
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare item public.influencer_email_outbox; original public.influencer_messages; next_message uuid; next_delivery uuid;
+begin
+ if auth.role() is distinct from 'service_role' then raise exception 'Server only' using errcode='42501'; end if;
+ select * into item from public.influencer_email_outbox where id=delivery_id and site_id=target_site_id for update;
+ if not found or item.state<>'failed' then raise exception 'Only a confirmed failed delivery can be retried'; end if;
+ if item.retried_as is not null then return item.retried_as; end if;
+ select * into original from public.influencer_messages where id=item.message_id;
+ insert into public.influencer_messages(site_id,conversation_id,sender_user_id,direction,body_html,attachment_ids,source)
+ values(target_site_id,original.conversation_id,actor_id,'outbound',original.body_html,original.attachment_ids,'retry') returning id into next_message;
+ insert into public.influencer_email_outbox(site_id,message_id,recipient_email,subject) values(target_site_id,next_message,item.recipient_email,item.subject) returning id into next_delivery;
+ update public.influencer_email_outbox set retried_as=next_delivery where id=item.id;
+ return next_delivery;
+end; $$;
+revoke all on function public.retry_influencer_delivery(uuid,uuid,uuid) from public,anon,authenticated;
+grant execute on function public.retry_influencer_delivery(uuid,uuid,uuid) to service_role;
 
 commit;

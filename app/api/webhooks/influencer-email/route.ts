@@ -27,6 +27,7 @@ export async function POST(request:Request) {
    if(address(String(email.from||""))!==thread.recipient_email.toLowerCase())return Response.json({ok:true});
    const ids:string[]=[];let total=0;let omitted=false;
    const list=await provider(`/emails/receiving/${providerId}/attachments`);
+   omitted=(list.data||[]).length>5;
    for(const file of (list.data||[]).slice(0,5)) {
     if(!["application/pdf","text/plain","image/jpeg","image/png","image/webp","image/gif"].includes(file.content_type)||Number(file.size)>10*1024*1024||total+Number(file.size)>15*1024*1024){omitted=true;continue;}
     const existing=checked(await db.from("influencer_communication_assets").select("id").eq("storage_path",`${thread.site_id}/inbound/${providerId}/${file.id}`).maybeSingle());
@@ -46,7 +47,8 @@ export async function POST(request:Request) {
    const body=html+(omitted?"<p>Some attachments were omitted because of file type or size. Please share them through your SDTV conversation.</p>":"");
    const inserted=await db.from("influencer_messages").insert({site_id:thread.site_id,conversation_id:thread.id,direction:"inbound",source:"email",body_html:body,provider_id:providerId,attachment_ids:ids});
    if(inserted.error&&inserted.error.code!=="23505")throw Error(inserted.error.message);
-   checked(await db.from("influencer_conversations").update({last_message_at:new Date().toISOString(),...(thread.response_status==="awaiting_reply"?{response_status:"replied"}:{})}).eq("id",thread.id));
+   checked(await db.from("influencer_conversations").update({last_message_at:new Date().toISOString()}).eq("id",thread.id));
+   checked(await db.from("influencer_conversations").update({response_status:"replied"}).eq("id",thread.id).eq("response_status","awaiting_reply"));
   } else if(["email.delivered","email.bounced","email.complained","email.failed"].includes(event.type)) {
    const item=checked(await db.from("influencer_email_outbox").select("id,state,site_id,recipient_email").eq("provider_id",providerId).maybeSingle());
    if(!item) {
