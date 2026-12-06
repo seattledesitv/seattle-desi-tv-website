@@ -1,5 +1,6 @@
 "use client";
 
+import { influencerReturnPath, influencerLoginLink } from "../lib/influencers/communicationLinks";
 import { useEffect, useState } from "react";
 import { AUTH_STORAGE_KEY, getSupabaseBrowserClient } from "../lib/supabaseBrowser";
 import { isAdminRole, resolveUserRole } from "../lib/roles";
@@ -54,11 +55,17 @@ export default function LoginPage() {
     setTeamAccessStatus(team?.status || "");
   }
 
+  function loginReturnUrl() {
+    const path=influencerReturnPath(window.location.search);
+    return window.location.origin+(path?influencerLoginLink(path):"/login");
+  }
+
   async function redirectForUser(user: any) {
     setLoading(true);
     setMessage("Redirecting...");
     const nextRole = await resolveUserRole(supabase, user);
-    window.location.assign(isAdminRole(nextRole) ? "/studio" : "/my-hub");
+    const returnPath=influencerReturnPath(window.location.search);
+    window.location.assign(returnPath || (isAdminRole(nextRole) ? "/studio" : "/my-hub"));
   }
 
   async function signIn() {
@@ -75,13 +82,14 @@ export default function LoginPage() {
     setMessage("");
     if (!email || !password) { setMessage("Please enter email and password to create an account."); return; }
     setLoading(true);
-    const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/login` } });
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: loginReturnUrl() } });
     setLoading(false);
     if (error) { setMessage(error.message); return; }
     if (data.user && data.session) {
       setCurrentUser(data.user);
       await loadAccessState(data.user);
       setMessage("Account created and logged in.");
+      if(influencerReturnPath(window.location.search)) await redirectForUser(data.user);
       return;
     }
     setMessage("Account created. Please check your email to confirm your account before logging in.");
@@ -91,7 +99,7 @@ export default function LoginPage() {
     setMessage("");
     if (!email) { setMessage("Please enter your email to receive a magic link."); return; }
     setLoading(true);
-    const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: `${window.location.origin}/login` } });
+    const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: loginReturnUrl() } });
     setLoading(false);
     if (error) { setMessage(error.message); return; }
     setMessage("Magic link sent. Please check your email.");
@@ -164,7 +172,7 @@ export default function LoginPage() {
         if (cancelled) return;
         const user = data?.user || null;
         setCurrentUser(user);
-        if (user) { setEmail(user.email || ""); await loadAccessState(user); setMessage(`Already logged in as ${user.email}.`); }
+        if (user) { if(influencerReturnPath(window.location.search)){await redirectForUser(user);return;} setEmail(user.email || ""); await loadAccessState(user); setMessage(`Already logged in as ${user.email}.`); }
         else setMessage("");
       } catch {
         if (cancelled) return;

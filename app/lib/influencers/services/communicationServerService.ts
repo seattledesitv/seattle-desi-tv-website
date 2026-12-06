@@ -1,6 +1,7 @@
 import { checked, InfluencerError, type InfluencerContext } from "../serverContext";
 import { attachments, conversation } from "../repositories/communicationServerRepository";
 import { communicationHtml, communicationText, validateCommunication, validateResponse } from "../communicationValidation";
+import { influencerEmailLinks } from "../communicationLinks";
 import { influencerEmailCapabilities } from "../emailCapabilities";
 
 export function emailCapabilities(){return influencerEmailCapabilities({apiKey:process.env.RESEND_API_KEY,replyDomain:process.env.INFLUENCER_REPLY_DOMAIN,webhookSecret:process.env.INFLUENCER_WEBHOOK_SECRET});}
@@ -55,7 +56,8 @@ export async function processInfluencerOutbox(ctx:Pick<InfluencerContext,"db"|"s
      const link=checked(await ctx.db.storage.from("influencer-private").createSignedUrl(file.storage_path,172800,{download:file.filename}));
      emailAttachments.push({filename:file.filename,path:link.signedUrl});
     }
-    const portal=`https://${ctx.site.primaryHostname}/my-influencer-communications?thread=${thread.id}`;
+    const links=influencerEmailLinks(ctx.site.primaryHostname,thread.id);
+    const portal=links.response;
     const details=Object.entries(thread.details||{}).filter(([,value])=>Boolean(value)).map(([label,value])=>`<p><strong>${communicationText(label).replaceAll("_"," ")}:</strong> ${communicationText(value)}</p>`).join("");
     const deadline=thread.deadline?`<p>Response requested by ${communicationText(thread.deadline)}.</p>`:"";
     const priorInbound=checked(await ctx.db.from("influencer_messages").select("provider_id").eq("conversation_id",thread.id).eq("direction","inbound").not("provider_id","is",null).order("created_at",{ascending:false}).limit(1));
@@ -66,8 +68,8 @@ export async function processInfluencerOutbox(ctx:Pick<InfluencerContext,"db"|"s
     }
     const replyTo=emailCapabilities().replyCaptureConfigured?`reply+${thread.reply_token}@${process.env.INFLUENCER_REPLY_DOMAIN}`:process.env.RESEND_REPLY_TO||ctx.site.settings?.contact_email||undefined;
     const payload={headers:replyHeaders,from:process.env.INFLUENCER_FROM_EMAIL||process.env.RESEND_FROM_EMAIL||"Seattle Desi TV <updates@seattledesitv.com>",to:[item.recipient_email],reply_to:replyTo,subject:item.subject,
-     html:`<div style="max-width:640px;font-family:Arial,sans-serif;line-height:1.6">${communicationHtml(message.body_html).replace(/<img /g,'<img style="max-width:100%;height:auto;display:block" ')}${details}${deadline}<p><a href="${portal}">View conversation and respond</a></p><p><a href="https://${ctx.site.primaryHostname}/my-influencer-profile">Manage your contact preferences</a></p></div>`,
-     text:`${communicationText(message.body_html)}\n\nView and respond: ${portal}`,attachments:emailAttachments};
+     html:`<div style="max-width:640px;font-family:Arial,sans-serif;line-height:1.6">${communicationHtml(message.body_html).replace(/<img /g,'<img style="max-width:100%;height:auto;display:block" ')}${details}${deadline}${links.html}</div>`,
+     text:`${communicationText(message.body_html)}\n\nRespond on the website: ${portal}`,attachments:emailAttachments};
     checked(await ctx.db.from("influencer_email_outbox").update({payload}).eq("id",item.id).is("payload",null));
     item.payload=checked(await ctx.db.from("influencer_email_outbox").select("payload").eq("id",item.id).single()).payload;
    }

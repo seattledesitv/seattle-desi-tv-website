@@ -53,3 +53,16 @@ test("existing outgoing email settings enable sending without requiring inbound 
  assert.deepEqual(influencerEmailCapabilities({apiKey:"existing-key",replyDomain:"reply.example.com",webhookSecret:"configured"}),{emailConfigured:true,replyCaptureConfigured:true});
  assert.deepEqual(influencerEmailCapabilities({}),{emailConfigured:false,replyCaptureConfigured:false});
 });
+
+import {influencerReturnPath,influencerLoginLink,influencerEmailLinks} from "../app/lib/influencers/communicationLinks";
+test("every email includes a direct website response button and profile update link",()=>{
+ const id="11111111-1111-1111-1111-111111111111",links=influencerEmailLinks("www.seattledesitv.com",id);
+ assert.equal(links.response,"https://www.seattledesitv.com/my-influencer-communications?thread="+id);
+ assert.match(links.html,/Respond on the website/);assert.match(links.html,/Update my profile/);
+ assert.equal(influencerReturnPath(new URL(influencerLoginLink("/my-influencer-communications?thread="+id),"https://example.com").search),"/my-influencer-communications?thread="+id);
+});
+test("sign-in return paths reject external redirects and preserve existing default login behavior",()=>{
+ for(const next of ["https://evil.example","//evil.example","/studio","/my-influencer-communications-evil","/my-influencer-communications"+String.fromCharCode(92)+"evil"])assert.equal(influencerReturnPath("?next="+encodeURIComponent(next)),null);
+ assert.equal(influencerReturnPath(""),null);assert.equal(influencerReturnPath("?next=%2Fmy-influencer-profile"),"/my-influencer-profile");
+ assert.equal(influencerReturnPath("?next="+encodeURIComponent("/my-influencer-communications?thread=bad")),"/my-influencer-communications");
+});

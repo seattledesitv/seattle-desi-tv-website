@@ -1,3 +1,4 @@
+import { influencerEmailLinks } from "../../../lib/influencers/communicationLinks";
 import { influencerContext, apiError, checked, InfluencerError } from "../../../lib/influencers/serverContext";
 import { conversation } from "../../../lib/influencers/repositories/communicationServerRepository";
 import { saveCommunication, replyToConversation, processInfluencerOutbox, emailConfigured, emailCapabilities } from "../../../lib/influencers/services/communicationServerService";
@@ -42,7 +43,7 @@ export async function POST(request:Request) {
    if(!emailConfigured()) throw new InfluencerError("Email sending is not configured.",503);
    const {validateCommunication}=await import("../../../lib/influencers/communicationValidation");
    const values=validateCommunication(input);
-   const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY}`,"Content-Type":"application/json"},body:JSON.stringify({from:process.env.INFLUENCER_FROM_EMAIL||process.env.RESEND_FROM_EMAIL||"Seattle Desi TV <updates@seattledesitv.com>",to:[ctx.user.email],subject:`TEST — ${values.subject}`,html:values.body_html})});
+   const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY}`,"Content-Type":"application/json"},body:JSON.stringify({from:process.env.INFLUENCER_FROM_EMAIL||process.env.RESEND_FROM_EMAIL||"Seattle Desi TV <updates@seattledesitv.com>",to:[ctx.user.email],subject:`TEST — ${values.subject}`,html:values.body_html+influencerEmailLinks(ctx.site.primaryHostname).html})});
    if(!response.ok) throw new InfluencerError("The test email could not be sent. Check the sender configuration.");
    return Response.json({sent:true});
   }
