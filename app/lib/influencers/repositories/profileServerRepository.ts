@@ -1,9 +1,10 @@
 import type { InfluencerContext } from "../serverContext";
 import { checked } from "../serverContext";
 export async function listProfiles(ctx: InfluencerContext) {
-  const query = ctx.db.from("influencer_profiles").select("*").eq("site_id",ctx.site.id).order("display_order").order("full_name").order("id");
-  if (ctx.isAdmin) return checked(await query);
-  const rows = checked(await query.or(`user_id.eq.${ctx.user.id},user_id.is.null`));
+  const query = () => ctx.db.from("influencer_profiles").select("*").eq("site_id",ctx.site.id).order("display_order").order("full_name").order("id");
+  if (ctx.isAdmin) return checked(await query());
+  const [linked,unclaimed] = await Promise.all([query().eq("user_id",ctx.user.id),query().is("user_id",null).ilike("email",ctx.user.email.replace(/[\\%_]/g,"\\$&"))]);
+  const rows=[...checked(linked),...checked(unclaimed)];
   return rows.filter(row => row.user_id === ctx.user.id || (!row.user_id && String(row.email).toLowerCase() === ctx.user.email.toLowerCase()));
 }
 export async function findProfile(ctx: InfluencerContext, id: string) { return checked(await ctx.db.from("influencer_profiles").select("*").eq("site_id",ctx.site.id).eq("id",id).single()); }

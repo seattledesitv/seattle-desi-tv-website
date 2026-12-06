@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { influencerContext, apiError, checked, InfluencerError } from "../../../lib/influencers/serverContext";
 import { conversation } from "../../../lib/influencers/repositories/communicationServerRepository";
+import { listProfiles } from "../../../lib/influencers/repositories/profileServerRepository";
 export async function POST(request:Request) {
  try {
   const ctx=await influencerContext(request), form=await request.formData(),file=form.get("file"),kind=String(form.get("kind")||"photo");
@@ -29,10 +30,11 @@ export async function GET(request:Request) {
   if(!ctx.isSuper) {
    if(!asset.conversation_id) {
     // Campaign attachments are shared only with recipients of a message containing this asset.
-    const messages=checked(await ctx.db.from("influencer_messages").select("conversation_id").eq("site_id",ctx.site.id).contains("attachment_ids",[asset.id]).neq("direction","note"));
-    let allowed=false;
-    for(const row of messages) { try { await conversation(ctx,row.conversation_id); allowed=true; break; } catch { /* Other recipients' threads remain private. */ } }
-    if(!allowed) throw new InfluencerError("Attachment access denied.",403);
+    const profiles=await listProfiles({...ctx,isAdmin:false});
+    if(!profiles.length) throw new InfluencerError("Attachment access denied.",403);
+    const threads=checked(await ctx.db.from("influencer_conversations").select("id").eq("site_id",ctx.site.id).in("profile_id",profiles.map(p=>p.id)));
+    const messages=threads.length?checked(await ctx.db.from("influencer_messages").select("id").eq("site_id",ctx.site.id).in("conversation_id",threads.map(t=>t.id)).contains("attachment_ids",[asset.id]).neq("direction","note").limit(1)):[];
+    if(!messages.length) throw new InfluencerError("Attachment access denied.",403);
    } else {
     await conversation(ctx,asset.conversation_id);
     const visible=checked(await ctx.db.from("influencer_messages").select("id").eq("conversation_id",asset.conversation_id).contains("attachment_ids",[asset.id]).neq("direction","note").limit(1));
