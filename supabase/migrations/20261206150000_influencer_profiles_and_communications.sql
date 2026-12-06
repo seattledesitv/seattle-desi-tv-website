@@ -146,7 +146,7 @@ grant execute on function public.queue_influencer_communication(uuid,uuid),publi
 comment on table public.influencer_communications is 'Super-admin outreach drafts and immutable recipient snapshots; one private conversation per recipient.';
 
 create or replace function public.persist_influencer_reply(target_thread uuid,target_site_id uuid,actor_id uuid,reply_direction text,reply_body text,reply_attachments uuid[],next_response text,response_details jsonb) returns uuid
-language plpgsql security definer set search_path=public,pg_temp as $
+language plpgsql security definer set search_path=public,pg_temp as $$
 declare thread public.influencer_conversations; message_id uuid;
 begin
  if auth.role() is distinct from 'service_role' then raise exception 'Server only' using errcode='42501'; end if;
@@ -162,7 +162,7 @@ begin
  if reply_direction='outbound' then insert into public.influencer_email_outbox(message_id,site_id,recipient_email,subject)
  values(message_id,target_site_id,thread.recipient_email,'Re: '||thread.subject); end if;
  return message_id;
-end; $;
+end; $$;
 revoke all on function public.persist_influencer_reply(uuid,uuid,uuid,text,text,uuid[],text,jsonb) from public,anon,authenticated;
 grant execute on function public.persist_influencer_reply(uuid,uuid,uuid,text,text,uuid[],text,jsonb) to service_role;
 

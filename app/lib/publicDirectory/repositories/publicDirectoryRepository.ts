@@ -67,6 +67,7 @@ export async function listApproved(
       .gt("expires_at", new Date().toISOString());
   if (resource === "press-releases")
     query = query.lte("published_at", new Date().toISOString());
+  if (resource === "influencers") query = query.order("display_order", { ascending: true });
   query =
     resource === "events"
       ? query.order("date", { ascending: true })
