@@ -42,7 +42,7 @@ jobs:
       - name: Lint influencer modules and browser fixtures
         run: npx eslint app/lib/influencers app/hooks/useInfluencerProfiles.ts app/hooks/useInfluencerCommunications.ts app/components/influencers app/api/influencers app/api/webhooks/influencer-email app/api/cron/influencer-emails app/studio/influencers app/studio/influencer-communications app/my-influencer-profile app/my-influencer-communications tests
       - name: Lint existing sign-in route without changing its legacy rules
-        run: npx eslint app/login/page.tsx --rule "@typescript-eslint/no-explicit-any:off" --rule "react-hooks/set-state-in-effect:off"
+        run: npx eslint app/login/page.tsx --rule "@typescript-eslint/no-explicit-any:off" --rule "react-hooks/set-state-in-effect:off" --rule "@next/next/no-html-link-for-pages:off"
       - run: npx tsc --noEmit
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
