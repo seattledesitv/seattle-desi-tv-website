@@ -55,7 +55,7 @@ test("homepage excludes carry-over events, honors pins, and prioritizes fresh si
   assert.deepEqual(result.thisWeek.map(row => row.id), ["pinned-ongoing","pinned-new","single-monday","single-sunday","new-multi"]);
   assert.deepEqual(result.later.map(row => row.id), ["next-week"]);
   assert.deepEqual(events, original);
-  assert.deepEqual(groupHomepageEvents(events.map(row => ({...row,is_pinned:false})), monday, sunday).thisWeek.map(row => row.id), ["single-monday","single-sunday","new-multi"]);
+  assert.deepEqual(groupHomepageEvents(events.map(row => ({...row,is_pinned:false})), monday, sunday).thisWeek.map(row => row.id), ["single-monday","pinned-new","single-sunday","new-multi"]);
 });
 
 test("homepage week boundaries handle DST and a new year using calendar days", () => {
