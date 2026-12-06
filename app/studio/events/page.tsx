@@ -2,8 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import StudioHeader from "../../components/StudioHeader";
+import PinToTopControl from "../../components/PinToTopControl";
+import { useEventPinning } from "../../hooks/useEventPinning";
 import CheckedExternalLink from "../../components/CheckedExternalLink";
 import { formatEventTime } from "../../lib/eventTime";
+import { formatEventDateRange } from "../../lib/eventDates";
 
 import {
   AUTH_STORAGE_KEY,
@@ -27,11 +30,6 @@ function statusClass(status?: string | null) {
   if (normalized === "rejected") return "bg-red-100 text-red-800";
   if (normalized === "on_hold") return "bg-yellow-100 text-yellow-800";
   return "bg-gray-100 text-gray-800";
-}
-function formatDate(value?: string | null) {
-  if (!value) return "";
-  const parsed = new Date(`${String(value).split("T")[0]}T00:00:00`);
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString();
 }
 function getImage(row: any) {
   if (Array.isArray(row?.image_urls) && row.image_urls.length > 0)
@@ -60,6 +58,10 @@ export default function StudioEventsPage() {
   const [user, setUser] = useState<any>(null);
   const [role, setRole] = useState("");
   const [events, setEvents] = useState<any[]>([]);
+  const setEventPinned = useEventPinning(site.id, (id, pinned) => {
+    setEvents((current) => current.map((event) => event.id === id ? { ...event, is_pinned: pinned } : event));
+  });
+  const [pinnedOnly, setPinnedOnly] = useState(false);
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchText, setSearchText] = useState("");
   const [rsvpsByEvent, setRsvpsByEvent] = useState<Record<string, any[]>>({});
@@ -72,7 +74,7 @@ export default function StudioEventsPage() {
       supabase
         .from("events")
         .select(
-          "id,title,date,local_start_time,local_end_time,event_timezone,location,description,status,image,image_urls,ticket_url,poc_email,poc_phone,created_at,featured,featured_order,media_partner_status,media_partner_flyer_url,media_partner_approved_at,visibility,simple_rsvp_enabled",
+          "id,title,date,end_date,is_pinned,local_start_time,local_end_time,event_timezone,location,description,status,image,image_urls,ticket_url,poc_email,poc_phone,created_at,featured,featured_order,media_partner_status,media_partner_flyer_url,media_partner_approved_at,visibility,simple_rsvp_enabled",
         ),
       site.id,
     ).order("date", { ascending: true });
@@ -289,9 +291,9 @@ export default function StudioEventsPage() {
           .join(" ")
           .toLowerCase()
           .includes(search);
-      return matchesStatus && matchesSearch;
+      return matchesStatus && matchesSearch && (!pinnedOnly || Boolean(event.is_pinned));
     });
-  }, [events, statusFilter, searchText]);
+  }, [events, statusFilter, searchText, pinnedOnly]);
 
   return (
     <main className="min-h-screen bg-slate-950 text-white">
@@ -315,6 +317,7 @@ export default function StudioEventsPage() {
             >
               Refresh
             </button>
+            {canAccess && <button type="button" aria-pressed={pinnedOnly} onClick={() => setPinnedOnly((value) => !value)} className="rounded-xl bg-white px-5 py-3 font-bold text-slate-950">{pinnedOnly ? "Show All Events" : "Show Pinned Events"}</button>}
             {user && (
               <button
                 onClick={logout}
@@ -399,7 +402,7 @@ export default function StudioEventsPage() {
                     <div>
                       <h3 className="text-xl font-black">{event.title}</h3>
                       <p className="text-sm text-gray-600">
-                        {formatDate(event.date)} ·{" "}
+                        {formatEventDateRange(event.date, event.end_date)} ·{" "}
                         {formatEventTime(
                           event.local_start_time,
                           event.local_end_time,
@@ -427,6 +430,7 @@ export default function StudioEventsPage() {
                         >
                           {event.status || "pending"}
                         </span>
+                        {event.is_pinned && <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">Pinned in events list</span>}
                         {event.featured && (
                           <span className="bg-purple-100 text-purple-800 px-3 py-1 rounded-full text-xs font-bold">
                             Homepage Hero
@@ -499,6 +503,7 @@ export default function StudioEventsPage() {
                       >
                         Edit
                       </a>
+                      {(event.is_pinned || (event.status === "approved" && event.visibility === "public")) && <PinToTopControl pinned={Boolean(event.is_pinned)} saving={false} onToggle={(value) => setEventPinned(event.id, value)} />}
                       {event.featured ? (
                         <button
                           onClick={() =>
