@@ -1,8 +1,10 @@
 import { checked, InfluencerError, type InfluencerContext } from "../serverContext";
 import { attachments, conversation } from "../repositories/communicationServerRepository";
 import { communicationHtml, communicationText, validateCommunication, validateResponse } from "../communicationValidation";
+import { influencerEmailCapabilities } from "../emailCapabilities";
 
-export function emailConfigured() { return Boolean(process.env.RESEND_API_KEY && process.env.INFLUENCER_REPLY_DOMAIN && process.env.INFLUENCER_WEBHOOK_SECRET); }
+export function emailCapabilities(){return influencerEmailCapabilities({apiKey:process.env.RESEND_API_KEY,replyDomain:process.env.INFLUENCER_REPLY_DOMAIN,webhookSecret:process.env.INFLUENCER_WEBHOOK_SECRET});}
+export function emailConfigured() { return emailCapabilities().emailConfigured; }
 export async function saveCommunication(ctx:InfluencerContext,input:Record<string,unknown>) {
  if(!ctx.isSuper) throw new InfluencerError("Super admin access is required.",403);
  const values=validateCommunication(input);
@@ -18,7 +20,7 @@ export async function saveCommunication(ctx:InfluencerContext,input:Record<strin
 export async function replyToConversation(ctx:InfluencerContext,input:Record<string,unknown>) {
  const thread=await conversation(ctx,String(input.conversation_id||""));
  const direction=ctx.isSuper?(input.note?"note":"outbound"):"inbound";
- if(direction==="outbound"&&!emailConfigured()) throw new InfluencerError("Configure the influencer reply domain before sending email.",503);
+ if(direction==="outbound"&&!emailConfigured()) throw new InfluencerError("Email sending is not configured.",503);
  const raw=String(input.body_html||"");
  if(raw.length>150000) throw new InfluencerError("Message is too large.");
  const response=ctx.isSuper?null:validateResponse(thread.kind,input);
@@ -34,7 +36,7 @@ export async function replyToConversation(ctx:InfluencerContext,input:Record<str
 }
 
 export async function processInfluencerOutbox(ctx:Pick<InfluencerContext,"db"|"site">,limit=8) {
- if(!emailConfigured()) throw new InfluencerError("Set RESEND_API_KEY and INFLUENCER_REPLY_DOMAIN to enable delivery and email replies.",503);
+ if(!emailConfigured()) throw new InfluencerError("Set RESEND_API_KEY to enable email sending.",503);
  let processed=0;
  for(let index=0;index<limit;index++) {
   const claimed=checked(await ctx.db.rpc("claim_influencer_email",{target_site_id:ctx.site.id}));
@@ -62,7 +64,8 @@ export async function processInfluencerOutbox(ctx:Pick<InfluencerContext,"db"|"s
      const prior=await fetch(`https://api.resend.com/emails/receiving/${priorInbound[0].provider_id}`,{headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY}`},signal:AbortSignal.timeout(10000)});
      if(prior.ok){const email=await prior.json();if(email.message_id)replyHeaders={"In-Reply-To":email.message_id,References:email.message_id};}
     }
-    const payload={headers:replyHeaders,from:process.env.INFLUENCER_FROM_EMAIL||process.env.RESEND_FROM_EMAIL||"Seattle Desi TV <updates@seattledesitv.com>",to:[item.recipient_email],reply_to:`reply+${thread.reply_token}@${process.env.INFLUENCER_REPLY_DOMAIN}`,subject:item.subject,
+    const replyTo=emailCapabilities().replyCaptureConfigured?`reply+${thread.reply_token}@${process.env.INFLUENCER_REPLY_DOMAIN}`:process.env.RESEND_REPLY_TO||ctx.site.settings?.contact_email||undefined;
+    const payload={headers:replyHeaders,from:process.env.INFLUENCER_FROM_EMAIL||process.env.RESEND_FROM_EMAIL||"Seattle Desi TV <updates@seattledesitv.com>",to:[item.recipient_email],reply_to:replyTo,subject:item.subject,
      html:`<div style="max-width:640px;font-family:Arial,sans-serif;line-height:1.6">${communicationHtml(message.body_html).replace(/<img /g,'<img style="max-width:100%;height:auto;display:block" ')}${details}${deadline}<p><a href="${portal}">View conversation and respond</a></p><p><a href="https://${ctx.site.primaryHostname}/my-influencer-profile">Manage your contact preferences</a></p></div>`,
      text:`${communicationText(message.body_html)}\n\nView and respond: ${portal}`,attachments:emailAttachments};
     checked(await ctx.db.from("influencer_email_outbox").update({payload}).eq("id",item.id).is("payload",null));

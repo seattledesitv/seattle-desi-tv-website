@@ -13,7 +13,7 @@ Super admins can select all eligible recipients, filter/select a subset or exclu
 5. Set INFLUENCER_REPLY_DOMAIN to the verified receiving domain on production and staging Vercel projects. Optionally set INFLUENCER_FROM_EMAIL to a verified sending identity; otherwise RESEND_FROM_EMAIL is reused.
 6. Add a Resend webhook at https://www.seattledesitv.com/api/webhooks/influencer-email for email.received, email.delivered, email.bounced, email.complained and email.failed. Set its signing secret as INFLUENCER_WEBHOOK_SECRET on both projects.
 7. Production and staging currently share Supabase. One production webhook is sufficient for the shared database; do not duplicate inbound processing. Separate databases need separate routing/secrets.
-8. Redeploy after environment updates. Drafts and profile editing work before mail setup; actual sending and test emails require the key, receiving domain and webhook secret.
+8. Redeploy after environment updates. Drafts and profile editing work before mail setup; outgoing sending and test emails reuse the existing RESEND_API_KEY, RESEND_FROM_EMAIL and RESEND_REPLY_TO. The receiving domain and webhook secret enable automatic email reply capture and delivery events; until then, email replies go to the existing mailbox while portal replies are stored immediately.
 9. Use Send test to myself. A live reply test needs a controlled influencer account, an explicitly authorized send to it, a reply from that mailbox and portal/delivery verification. No real influencer email is sent by migration, deployment or automated tests.
 
 ## Authorization and storage

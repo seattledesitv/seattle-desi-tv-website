@@ -1,6 +1,6 @@
 import { influencerContext, apiError, checked, InfluencerError } from "../../../lib/influencers/serverContext";
 import { conversation } from "../../../lib/influencers/repositories/communicationServerRepository";
-import { saveCommunication, replyToConversation, processInfluencerOutbox, emailConfigured } from "../../../lib/influencers/services/communicationServerService";
+import { saveCommunication, replyToConversation, processInfluencerOutbox, emailConfigured, emailCapabilities } from "../../../lib/influencers/services/communicationServerService";
 import { listProfiles } from "../../../lib/influencers/repositories/profileServerRepository";
 export const maxDuration=60;
 export async function GET(request:Request) {
@@ -23,7 +23,7 @@ export async function GET(request:Request) {
   const conversations=ctx.isSuper||owned.length?checked(await threads):[];
   const drafts=ctx.isSuper?checked(await ctx.db.from("influencer_communications").select("*").eq("site_id",ctx.site.id).eq("state","draft").order("created_at",{ascending:false})):[];
   const deliveries=ctx.isSuper?checked(await ctx.db.from("influencer_email_outbox").select("id,message_id,state,error_message,created_at,provider_id,influencer_messages(conversation_id)").eq("site_id",ctx.site.id).order("created_at",{ascending:false}).limit(2000)):[];
-  return Response.json({isSuper:ctx.isSuper,profiles:ctx.isSuper?profiles:owned,conversations,drafts,deliveries,emailConfigured:emailConfigured()});
+  return Response.json({isSuper:ctx.isSuper,profiles:ctx.isSuper?profiles:owned,conversations,drafts,deliveries,...emailCapabilities()});
  } catch(e) { return apiError(e); }
 }
 export async function POST(request:Request) {
@@ -32,14 +32,14 @@ export async function POST(request:Request) {
   if(input.action==="save") return Response.json({draft:await saveCommunication(ctx,input)});
   if(input.action==="reply") return Response.json({message:await replyToConversation(ctx,input)});
   if(input.action==="send") {
-   if(!emailConfigured()) throw new InfluencerError("Configure the influencer reply domain before sending.",503);
+   if(!emailConfigured()) throw new InfluencerError("Email sending is not configured.",503);
    const count=checked(await ctx.db.rpc("queue_influencer_communication",{campaign_id:input.id,target_site_id:ctx.site.id}));
    return Response.json({queued:count});
   }
   if(input.action==="retry") {const id=checked(await ctx.db.rpc("retry_influencer_delivery",{delivery_id:input.id,target_site_id:ctx.site.id,actor_id:ctx.user.id}));return Response.json({id});}
   if(input.action==="process") return Response.json(await processInfluencerOutbox(ctx));
   if(input.action==="test") {
-   if(!emailConfigured()) throw new InfluencerError("Configure the influencer reply domain before sending.",503);
+   if(!emailConfigured()) throw new InfluencerError("Email sending is not configured.",503);
    const {validateCommunication}=await import("../../../lib/influencers/communicationValidation");
    const values=validateCommunication(input);
    const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY}`,"Content-Type":"application/json"},body:JSON.stringify({from:process.env.INFLUENCER_FROM_EMAIL||process.env.RESEND_FROM_EMAIL||"Seattle Desi TV <updates@seattledesitv.com>",to:[ctx.user.email],subject:`TEST — ${values.subject}`,html:values.body_html})});

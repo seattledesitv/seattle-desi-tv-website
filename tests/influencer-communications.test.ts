@@ -1,3 +1,4 @@
+import {influencerEmailCapabilities} from "../app/lib/influencers/emailCapabilities";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHmac } from "node:crypto";
@@ -45,4 +46,10 @@ test("late delivery events cannot downgrade complaints or bounces",()=>{
  assert.equal(deliveryState("bounced","email.delivered"),"bounced");
  assert.equal(deliveryState("delivered","email.failed"),"delivered");
  assert.equal(deliveryState("sent","email.delivered"),"delivered");
+});
+
+test("existing outgoing email settings enable sending without requiring inbound setup",()=>{
+ assert.deepEqual(influencerEmailCapabilities({apiKey:"existing-key"}),{emailConfigured:true,replyCaptureConfigured:false});
+ assert.deepEqual(influencerEmailCapabilities({apiKey:"existing-key",replyDomain:"reply.example.com",webhookSecret:"configured"}),{emailConfigured:true,replyCaptureConfigured:true});
+ assert.deepEqual(influencerEmailCapabilities({}),{emailConfigured:false,replyCaptureConfigured:false});
 });
