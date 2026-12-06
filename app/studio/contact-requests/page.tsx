@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import StudioHeader from "../../components/StudioHeader";
+import ContactRequestForwardPanel from "../../components/contactRequests/ContactRequestForwardPanel";
+import { MAX_HANDOFF_REQUESTS } from "../../lib/contactRequests/types";
 import { getSupabaseBrowserClient } from "../../lib/supabaseBrowser";
 import { isAdminRole, resolveUserRole } from "../../lib/roles";
 import { useCurrentSite } from "../../lib/sites/SiteContext";
@@ -65,7 +67,11 @@ export default function StudioContactRequestsPage() {
   const [interestFilter, setInterestFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchText, setSearchText] = useState("");
+  const [selectedIds,setSelectedIds]=useState<string[]>([]);
+  const [forwardOpen,setForwardOpen]=useState(false);
+  const [forwardMessage,setForwardMessage]=useState("");
   const canAccess = Boolean(user && isAdminRole(role));
+  const selectedRequests=requests.filter(request=>selectedIds.includes(request.id));
 
   const interests = useMemo(() => {
     const values = requests.map((request) => normalize(request.interest)).filter(Boolean);
@@ -110,6 +116,7 @@ export default function StudioContactRequestsPage() {
   }
 
   async function init() {
+    setSelectedIds([]);setForwardOpen(false);setForwardMessage("");
     setLoading(true);
     setMessage("Checking access...");
     const sessionResult = await supabase.auth.getSession();
@@ -149,7 +156,7 @@ export default function StudioContactRequestsPage() {
             <p className="text-slate-300 mt-2">Review volunteer, intern, RJ, VJ, sponsorship, influencer coverage, and general website inquiries.</p>
             {user?.email && <p className="text-slate-400 text-sm mt-2">Logged in as {user.email} · Role: {role || "none"}</p>}
           </div>
-          <button onClick={init} className="bg-white text-slate-950 px-5 py-3 rounded-xl font-bold">Refresh</button>
+          <button disabled={forwardOpen} onClick={init} className="bg-white text-slate-950 px-5 py-3 rounded-xl font-bold">Refresh</button>
         </div>
 
         {loading && <div className="bg-white/10 rounded-2xl p-6">{message}</div>}
@@ -184,11 +191,28 @@ export default function StudioContactRequestsPage() {
               </label>
             </section>
 
+            {forwardMessage&&<p role="status" className="rounded-2xl bg-green-100 p-4 font-bold text-green-900">{forwardMessage}</p>}
+            <section aria-label="Select requests for onboarding" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/10 p-5">
+              <div><p className="font-black">{selectedIds.length} selected</p><p className="mt-1 text-sm text-slate-300">Up to {MAX_HANDOFF_REQUESTS} requests per handoff.{selectedIds.some(id=>!filteredRequests.some(row=>row.id===id))?" Some selected requests are outside the current filter.":""}</p></div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={forwardOpen||!filteredRequests.length} onClick={()=>setSelectedIds(current=>[...new Set([...current,...filteredRequests.map(row=>row.id)])].slice(0,MAX_HANDOFF_REQUESTS))} className="rounded-xl border border-white/30 px-4 py-2 font-bold disabled:opacity-50">{filteredRequests.length>MAX_HANDOFF_REQUESTS?"Add first 50 shown":"Select all shown"}</button>
+                <button type="button" disabled={forwardOpen||!selectedIds.length} onClick={()=>setSelectedIds([])} className="rounded-xl border border-white/30 px-4 py-2 font-bold disabled:opacity-50">Clear selection</button>
+                <button type="button" disabled={forwardOpen||!selectedIds.length} onClick={()=>{setForwardMessage("");setForwardOpen(true);}} className="rounded-xl bg-pink-600 px-5 py-2 font-black text-white disabled:opacity-50">Send selected to onboarding team</button>
+              </div>
+            </section>
+            {forwardOpen&&<ContactRequestForwardPanel key={selectedIds.slice().sort().join(",")} requests={selectedRequests} onClose={()=>setForwardOpen(false)}
+              onSent={result=>{setForwardOpen(false);setSelectedIds([]);setForwardMessage("Sent "+result.request_count+" request(s) to "+result.recipient_count+" team member(s) for onboarding.");}}/>}
             <section className="grid gap-4">
               {filteredRequests.map((request) => {
                 const subject = normalize(request.interest).toLowerCase().includes("influencer coverage") ? `SDTV influencer coverage request - ${request.name || "Business"}` : `Seattle Desi TV follow up - ${request.interest || "Request"}`;
                 const mailto = `mailto:${request.email || ""}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(responseBody(request, site.name))}`;
                 return <article key={request.id} className="bg-white text-slate-950 rounded-2xl p-5 shadow-xl">
+                  <label className="mb-4 flex items-center gap-3 text-sm font-black text-pink-700">
+                    <input type="checkbox" aria-label={"Select request from "+(request.name||"Unnamed contact")+" ("+(request.email||request.id)+")"}
+                      checked={selectedIds.includes(request.id)} disabled={forwardOpen||(!selectedIds.includes(request.id)&&selectedIds.length>=MAX_HANDOFF_REQUESTS)}
+                      onChange={event=>setSelectedIds(current=>event.target.checked?(current.length<MAX_HANDOFF_REQUESTS?[...new Set([...current,request.id])]:current):current.filter(id=>id!==request.id))}/>
+                    Select for onboarding handoff
+                  </label>
                   <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
                     <div>
                       <div className="flex flex-wrap gap-2 items-center">

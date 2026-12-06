@@ -1,3 +1,6 @@
+import ContactRequestForwardForm from "../app/components/contactRequests/ContactRequestForwardForm";
+import { buildHandoffEmail } from "../app/lib/contactRequests/forwarding";
+import type { HandoffPreview } from "../app/lib/contactRequests/types";
 import InfluencerProfileEditor from "../app/components/influencers/InfluencerProfileEditor";
 import InfluencerRecipientPicker from "../app/components/influencers/InfluencerRecipientPicker";
 import CommunicationEditor from "../app/components/influencers/CommunicationEditor";
@@ -80,4 +83,14 @@ function InfluencerPreview(){
  return <main className="mx-auto max-w-4xl p-5"><InfluencerRecipientPicker profiles={profiles} kind="announcement" selected={ids} onChange={setIds}/><output data-testid="selected">{ids.join(",")}</output><CommunicationEditor value={body} onChange={setBody} onUpload={async()=> "https://example.com/photo.jpg"}/><output data-testid="email-body">{body}</output><InfluencerProfileEditor admin saving={false} onSave={async input=>{setSaved(JSON.stringify(input));}} onUpload={async()=> "https://example.com/profile.jpg"}/><output data-testid="saved-profile">{saved}</output></main>;
 }
 
-createRoot(document.getElementById("root")!).render(location.pathname === "/influencer-preview" ? <InfluencerPreview /> : location.pathname === "/event-order" ? <EventOrderPreview /> : location.pathname === "/pinning" ? <PinPreview /> : location.pathname === "/attachments" ? <AttachmentPreview /> : location.pathname === "/gallery" ? <GalleryPreview /> : <Preview />);
+function ContactForwardPreview(){
+ const requests=[{id:"one",name:"First Applicant",email:"first-applicant@example.com",phone:"+14255550123",interest:"Volunteer",message:"Please help me join."},{id:"two",name:"Second Applicant",email:"second-applicant@example.com",interest:"RJ",message:"Interested in radio."}];
+ const team=[{id:"lead",name:"Onboarding Lead",email:"onboarding@example.com",title:"Team onboarding"},{id:"helper",name:"Team Helper",email:"helper@example.com",title:"Volunteer coordinator"}];
+ const [recipientIds,setRecipientIds]=useState<string[]>([]),[subject,setSubject]=useState(""),[note,setNote]=useState(""),[preview,setPreview]=useState<HandoffPreview|null>(null),[error,setError]=useState(""),[fail,setFail]=useState(false),[result,setResult]=useState("");
+ return <main className="mx-auto max-w-4xl p-5"><button onClick={()=>setFail(!fail)}>Simulate send failure</button><ContactRequestForwardForm requests={requests} team={team} loading={false} configured busy={false} error={error} recipientIds={recipientIds} subject={subject} note={note} preview={preview}
+ onRecipients={setRecipientIds} onSubject={setSubject} onNote={setNote} onBack={()=>setPreview(null)} onClose={()=>setPreview(null)} onReload={()=>{}}
+ onPreview={()=>{const email=buildHandoffEmail({requests,siteName:"Seattle Desi TV",siteShortName:"SDTV",hostname:"www.seattledesitv.com",senderEmail:"admin@example.com",timezone:"America/Los_Angeles",subject,note});setPreview({...email,fingerprint:"test",prepared_at:new Date().toISOString(),request_ids:requests.map(r=>r.id),request_count:2,recipients:team.filter(t=>recipientIds.includes(t.id))});}}
+ onSend={()=>{if(fail){setError("Delivery interrupted. Retry this reviewed handoff.");return;}setResult(JSON.stringify({request_ids:requests.map(r=>r.id),to:team.filter(t=>recipientIds.includes(t.id)).map(t=>t.email)}));}}/><output data-testid="forward-result">{result}</output></main>;
+}
+
+createRoot(document.getElementById("root")!).render(location.pathname === "/contact-forward-preview" ? <ContactForwardPreview /> : location.pathname === "/influencer-preview" ? <InfluencerPreview /> : location.pathname === "/event-order" ? <EventOrderPreview /> : location.pathname === "/pinning" ? <PinPreview /> : location.pathname === "/attachments" ? <AttachmentPreview /> : location.pathname === "/gallery" ? <GalleryPreview /> : <Preview />);

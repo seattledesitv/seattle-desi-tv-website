@@ -336,3 +336,10 @@ Apply 20261206120000_add_event_pinning.sql before deploying. It adds a false-def
 ## Influencer profile and communication workspace
 
 Shared admin/owner profile and photo editing uses verified, market-scoped server services. Directory ordering is admin-controlled and shared by the public page and mobile API. Super-admin outreach creates one private recipient thread per influencer, with rich text, images, response actions, versioned policies and SDTV-only notes. A leased outbox, frozen idempotent sends, signed receiving webhooks and private attachments preserve history. Apply 20261206150000_influencer_profiles_and_communications.sql before deployment. See docs/influencer-communications-setup.md for setup, permissions and operational limits. No new dependencies.
+
+
+## Contact-request onboarding handoffs
+
+Contact Requests supports explicit per-request selection and a team-only email handoff. Components call useContactRequestForwarding → client service → client repository/API. Server services validate the selection, load canonical contact/team records through market-scoped repositories, build escaped HTML/plain-text email and validate a deterministic preview fingerprint before dispatch. Authenticated Studio administrator access is required server-side; client-provided contact content and arbitrary recipient email addresses are ignored. Existing Resend sender configuration is reused and replies go to the initiating administrator. No schema or dependency change is required.
+
+A handoff includes up to 50 selected requests and 10 selected team-directory records, deduplicated by recipient email. New requests are not automatically forwarded. The preview expires after an hour and changed records require review again. Unchanged retries use a stable provider idempotency key and payload; returning to editing creates a new handoff intent. Forwarding does not change request status. See docs/contact-request-onboarding.md for operation and verification limits.

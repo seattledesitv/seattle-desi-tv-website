@@ -753,3 +753,10 @@ Safety:
 Implemented shared admin/owner photo/profile editors, protected approval and ordering, public directory order, super-admin recipient filtering/exclusions, rich-text drafts/test/review/send, private attachments, individual portal/email threads, collaboration/rate/policy responses, private notes, contact preferences and durable delivery/recovery. No real outreach sent.
 
 Release checks run in the influencer workflow. Production/staging release requires passing checks, the new SQL migration, Resend receiving subdomain/webhook and Vercel environment setup. See docs/influencer-communications-setup.md. Manual filtered follow-up is included; scheduled campaigns and automatic follow-up sequences remain later work.
+
+
+## Contact-request onboarding email handoffs
+
+Added request checkboxes, filtered select-all/clear controls, explicit team-member selection each time, an optional handoff note and subject, and an email review/send flow. The email includes full selected contact details and original messages for team members who do not have Studio access. Server authorization, market-bound canonical record lookups, HTML escaping, recipient deduplication, preview-change detection and stable retry keys protect the handoff. Existing status/response/call controls are retained. No migration or new dependency.
+
+Validation is provided by contact-request-forwarding unit/service tests, browser review/recipient/failure regressions, existing app regressions, lint, TypeScript and build. No real contact-request details are emailed during automated verification. Provider acceptance is reported as sent; mailbox delivery and actual onboarding progress are not inferred.
