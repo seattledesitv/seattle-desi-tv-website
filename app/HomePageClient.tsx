@@ -13,6 +13,7 @@ import { useCurrentSite } from "./lib/sites/SiteContext";
 import { forSite } from "./lib/sites/query";
 import { optimizedImageUrl } from "./components/SafeImage";
 import { effectiveEventEnd, parseEventDate } from "./lib/eventDates";
+import { groupHomepageEvents } from "./lib/eventListingOrder";
 
 const supabase = getSupabaseBrowserClient();
 const SPONSOR_TIERS = [
@@ -103,6 +104,8 @@ type EventRow = {
   title: string;
   date: string;
   end_date?: string | null;
+  is_pinned?: boolean;
+  local_start_time?: string | null;
   location: string;
   image?: string | null;
   image_urls?: string[] | null;
@@ -641,7 +644,7 @@ export default function HomePageClient({ initialData = {} }: { initialData?: Ini
       forSite(
         supabase
           .from("events")
-          .select("id,title,date,end_date,location,image,image_urls"),
+          .select("id,title,date,end_date,is_pinned,local_start_time,location,image,image_urls"),
         site.id,
       )
         .eq("status", "approved")
@@ -843,16 +846,7 @@ export default function HomePageClient({ initialData = {} }: { initialData?: Ini
   );
   const groupedEvents = useMemo(() => {
     const { monday, sunday } = currentWeekBounds(site.timezone);
-    return {
-      thisWeek: events.filter((event) => {
-        const start = parseEventDate(event.date);
-        const end = effectiveEventEnd(event.date, event.end_date);
-        return Boolean(start && end && start <= sunday && end >= monday);
-      }),
-      later: events.filter(
-        (event) => Boolean(parseEventDate(event.date) && parseEventDate(event.date)! > sunday),
-      ),
-    };
+    return groupHomepageEvents(events, monday, sunday);
   }, [events, site.timezone]);
   function renderSection(key: string) {
     if (key === "home") return <HeroCarousel key="home" items={heroItems} />;

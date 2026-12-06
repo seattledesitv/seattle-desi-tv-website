@@ -27,3 +27,23 @@ export function sortEventListing<T extends EventListingRow>(events: readonly T[]
     return (period === "previous" ? -times : times) || a.id.localeCompare(b.id);
   });
 }
+
+
+/** Homepage weekly cards exclude carry-over events unless an administrator pinned them. */
+export function groupHomepageEvents<T extends EventListingRow>(events: readonly T[], monday: Date, sunday: Date) {
+  const dayStamp = (value: Date) => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
+  const first = dayStamp(monday), last = dayStamp(sunday);
+  const thisWeek = events.filter((event) => {
+    const start = calendarDay(event.date);
+    if (start === null || start > last) return false;
+    const end = Math.max(start, calendarDay(event.end_date) ?? start);
+    return end >= first && (start >= first || Boolean(event.is_pinned));
+  });
+  return {
+    thisWeek: sortEventListing(thisWeek),
+    later: events.filter((event) => {
+      const start = calendarDay(event.date);
+      return start !== null && start > last;
+    }),
+  };
+}
