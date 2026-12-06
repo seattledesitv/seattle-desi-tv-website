@@ -1,0 +1,52 @@
+name: Influencer profiles and communications
+on:
+  push:
+    branches: [codex/influencer-profiles-and-communications]
+  pull_request:
+    paths: ["app/**", "tests/**", "supabase/migrations/20261206150000_influencer_profiles_and_communications.sql", ".github/workflows/influencer-platform.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: influencer-platform-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-test-password
+          POSTGRES_DB: influencer_tests
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test migrations, ownership, private conversations and outbox
+        env:
+          PGPASSWORD: ci-test-password
+        run: |
+          psql -h localhost -U postgres -d influencer_tests -v ON_ERROR_STOP=1 -f tests/press-release-attachments.sql
+          psql -h localhost -U postgres -d influencer_tests -v ON_ERROR_STOP=1 -f tests/press-release-pinning.sql
+          psql -h localhost -U postgres -d influencer_tests -v ON_ERROR_STOP=1 -f tests/event-pinning.sql
+          psql -h localhost -U postgres -d influencer_tests -v ON_ERROR_STOP=1 -f tests/influencer-communications.sql
+      - run: npm ci
+      - run: npx tsx --test tests/influencer-communications.test.ts tests/event-listing-order.test.ts
+      - name: Lint influencer modules and browser fixtures
+        run: npx eslint app/lib/influencers app/hooks/useInfluencerProfiles.ts app/hooks/useInfluencerCommunications.ts app/components/influencers app/api/influencers app/api/webhooks/influencer-email app/api/cron/influencer-emails app/studio/influencers app/studio/influencer-communications app/my-influencer-profile app/my-influencer-communications tests
+      - run: npx tsc --noEmit
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: influencer-browser-results
+          path: test-results/

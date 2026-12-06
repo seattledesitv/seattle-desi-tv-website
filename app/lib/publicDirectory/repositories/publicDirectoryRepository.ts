@@ -13,7 +13,7 @@ const selections: Record<PublicDirectoryResource, string> = {
   groups:
     "id,name,platform,category,language,location,description,group_url,created_at",
   influencers:
-    "id,user_id,email,full_name,city,bio,instagram_url,tiktok_url,youtube_url,website_url,photo_url,niche,follower_count,created_at",
+    "id,user_id,email,full_name,city,bio,instagram_url,tiktok_url,youtube_url,website_url,photo_url,niche,follower_count,display_order,created_at",
   classifieds:
     "id,title,description,category,location,image_urls,price_cents,price_type,item_condition,requested_placement,starts_at,expires_at,created_at",
   "press-releases":
@@ -86,6 +86,7 @@ export async function listApproved(
               },
             );
 
+  if (resource === "influencers") query = query.order("id", { ascending: true });
   const { data, error, count } = await query.range(
     page.offset,
     page.offset + page.limit - 1,
