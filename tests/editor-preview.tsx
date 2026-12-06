@@ -1,3 +1,7 @@
+import InfluencerProfileEditor from "../app/components/influencers/InfluencerProfileEditor";
+import InfluencerRecipientPicker from "../app/components/influencers/InfluencerRecipientPicker";
+import CommunicationEditor from "../app/components/influencers/CommunicationEditor";
+import type { InfluencerProfile } from "../app/lib/influencers/types";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import PressReleaseEditor from "../app/components/pressReleases/PressReleaseEditor";
@@ -70,4 +74,10 @@ function EventOrderPreview() {
   </article>)}
  </main>;
 }
-createRoot(document.getElementById("root")!).render(location.pathname === "/event-order" ? <EventOrderPreview /> : location.pathname === "/pinning" ? <PinPreview /> : location.pathname === "/attachments" ? <AttachmentPreview /> : location.pathname === "/gallery" ? <GalleryPreview /> : <Preview />);
+function InfluencerPreview(){
+ const [ids,setIds]=useState<string[]>([]),[saved,setSaved]=useState(""),[body,setBody]=useState("<p>Hello creators</p>");
+ const profiles=[{id:"one",full_name:"Asha",email:"asha@example.com",city:"Seattle",niche:"Food",status:"approved"},{id:"two",full_name:"Ravi",email:"ravi@example.com",city:"Bellevue",niche:"Culture",status:"approved"},{id:"three",full_name:"Opted Out",email:"no@example.com",status:"approved",receive_announcements:false}] as InfluencerProfile[];
+ return <main className="mx-auto max-w-4xl p-5"><InfluencerRecipientPicker profiles={profiles} kind="announcement" selected={ids} onChange={setIds}/><output data-testid="selected">{ids.join(",")}</output><CommunicationEditor value={body} onChange={setBody} onUpload={async()=> "https://example.com/photo.jpg"}/><output data-testid="email-body">{body}</output><InfluencerProfileEditor admin saving={false} onSave={async input=>{setSaved(JSON.stringify(input));}} onUpload={async()=> "https://example.com/profile.jpg"}/><output data-testid="saved-profile">{saved}</output></main>;
+}
+
+createRoot(document.getElementById("root")!).render(location.pathname === "/influencer-preview" ? <InfluencerPreview /> : location.pathname === "/event-order" ? <EventOrderPreview /> : location.pathname === "/pinning" ? <PinPreview /> : location.pathname === "/attachments" ? <AttachmentPreview /> : location.pathname === "/gallery" ? <GalleryPreview /> : <Preview />);

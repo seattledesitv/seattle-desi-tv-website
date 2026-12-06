@@ -1,6 +1,7 @@
 import StudioHeader from "../../components/StudioHeader";
 
 const cards = [
+  { title: "Influencer Communications", description: "Super admins can send private outreach, request rates, and track replies and acknowledgements.", href: "/studio/influencer-communications", cta: "Open Communications" },
   { title: "Influencer Applications", description: "Review new influencer profiles, approvals, public listing, and visibility.", href: "/studio/influencer-ops", cta: "Open Applications" },
   { title: "Influencer Directory", description: "Manage approved creator profiles shown on the public influencer page.", href: "/studio/influencers", cta: "Manage Directory" },
   { title: "Business Coverage Requests", description: "Review businesses requesting influencer coverage through Contact Requests.", href: "/studio/contact-requests", cta: "Open Requests" },
