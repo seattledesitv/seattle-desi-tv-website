@@ -55,6 +55,7 @@ export default function MyHubHeader() {
     { label: "My Dashboard", href: "/my-hub", show: true, tone: "primary" },
     { label: "My Profile", href: "/my-profile", show: Boolean(email) },
     { label: "My ID Badge", href: "/my-id-badge", show: Boolean(email) },
+    { label: "My Influencer Communications", href: "/my-influencer-communications", show: Boolean(email) },
     { label: "My Notifications", href: "/notifications", show: Boolean(email) },
     {
       label: "My Influencer Profile",

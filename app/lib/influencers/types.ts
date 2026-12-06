@@ -19,6 +19,10 @@ export type InfluencerProfile = {
   public_listing: boolean;
   created_at: string;
   updated_at: string;
+  display_order?: number;
+  receive_announcements?: boolean;
+  receive_collaborations?: boolean;
+  email_suppressed?: boolean;
 };
 
 export type InfluencerAdminInput = Pick<InfluencerProfile, "email" | "full_name" | "city" | "bio" | "instagram_url" | "tiktok_url" | "youtube_url" | "website_url" | "photo_url" | "niche" | "follower_count" | "public_listing"> & {

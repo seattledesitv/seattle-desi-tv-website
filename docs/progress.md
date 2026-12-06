@@ -746,3 +746,10 @@ Safety:
 - Scoped member profiles, approved matches, access requests, Studio moderation, and payment activation checks to the resolved market.
 - Kept Matrimony access pricing shared across markets for this phase.
 - Requires `20260831210000_add_matrimony_site_ownership.sql`.
+
+
+## Influencer profile editing, ordering and communications
+
+Implemented shared admin/owner photo/profile editors, protected approval and ordering, public directory order, super-admin recipient filtering/exclusions, rich-text drafts/test/review/send, private attachments, individual portal/email threads, collaboration/rate/policy responses, private notes, contact preferences and durable delivery/recovery. No real outreach sent.
+
+Release checks run in the influencer workflow. Production/staging release requires passing checks, the new SQL migration, Resend receiving subdomain/webhook and Vercel environment setup. See docs/influencer-communications-setup.md. Manual filtered follow-up is included; scheduled campaigns and automatic follow-up sequences remain later work.

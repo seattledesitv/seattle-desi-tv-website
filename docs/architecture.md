@@ -331,3 +331,8 @@ Upcoming events are ordered by a pure shared helper: pinned first, then single-c
 The initial public event loader and browser refresh both select is_pinned. Studio Events provides Pin to top/Unpin controls and a pinned-only toggle. These use useEventPinning → eventPinService → eventPinRepository → set_event_pinned RPC. The reusable PinToTopControl preserves existing press-release pin behavior through a compatibility re-export. No new dependencies.
 
 Apply 20261206120000_add_event_pinning.sql before deploying. It adds a false-default flag, an admin-authorized market-scoped RPC, and a trigger blocking direct non-admin pin changes. Only approved public events can be newly pinned. Normal owner edits may still return pinned records to moderation, and expired pins do not revive past events. Homepage featured/featured_order values and controls are independent and unchanged.
+
+
+## Influencer profile and communication workspace
+
+Shared admin/owner profile and photo editing uses verified, market-scoped server services. Directory ordering is admin-controlled and shared by the public page and mobile API. Super-admin outreach creates one private recipient thread per influencer, with rich text, images, response actions, versioned policies and SDTV-only notes. A leased outbox, frozen idempotent sends, signed receiving webhooks and private attachments preserve history. Apply 20261206150000_influencer_profiles_and_communications.sql before deployment. See docs/influencer-communications-setup.md for setup, permissions and operational limits. No new dependencies.
