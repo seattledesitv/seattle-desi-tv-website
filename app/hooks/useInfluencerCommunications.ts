@@ -8,7 +8,7 @@ import type { CommunicationWorkspace,Conversation,Message,Draft } from "../lib/i
 export function useInfluencerCommunications(){
  const site=useCurrentSite();
  const [data,setData]=useState<CommunicationWorkspace|null>(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[thread,setThread]=useState<Conversation|null>(null),[messages,setMessages]=useState<Message[]>([]);
- const refresh=useCallback(async()=>{const next=await influencerApi<CommunicationWorkspace>("communications");setData(next);return next;},[site.id]);
+ const refresh=useCallback(async()=>{if(!site.id)throw Error("The active site could not be resolved.");const next=await influencerApi<CommunicationWorkspace>("communications");setData(next);return next;},[site.id]);
  const open=useCallback(async(id:string)=>{setError("");try{const result=await influencerApi<{thread:Conversation;messages:Message[]}>(`communications?thread=${encodeURIComponent(id)}`);setThread(result.thread);setMessages(result.messages);}catch(e){setError(e instanceof Error?e.message:"Could not load conversation.");}},[]);
  useEffect(()=>{let active=true;const timer=setTimeout(()=>{setLoading(true);void refresh().then(()=>{if(active){const id=new URLSearchParams(window.location.search).get("thread");if(id)void open(id);}}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});},0);return()=>{active=false;clearTimeout(timer);setThread(null);};},[refresh,open]);
  async function action<T>(input:unknown){setBusy(true);setError("");setNotice("");try{return await influencerApi<T>("communications",input);}catch(e){setError(e instanceof Error?e.message:"Communication failed.");throw e;}finally{setBusy(false);}}
