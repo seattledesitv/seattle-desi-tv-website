@@ -24,7 +24,7 @@ Browser uploads allow JPG/PNG/WebP/GIF images and PDF/text/image documents up to
 
 ## Delivery and recovery
 
-The queue freezes separate recipient conversations and is idempotent. Each send uses a stable outbox key, frozen payload and database lease. After 23 hours an ambiguous send becomes uncertain rather than risking duplicate delivery beyond Resend's 24-hour idempotency window. Uncertain sends require provider inspection. Confirmed failed deliveries have explicit idempotent retry preserving the original attempt. Bounces/complaints suppress subsequent email.
+The queue freezes separate recipient conversations and is idempotent. Each send uses a stable outbox key, frozen payload and database lease. Attachment fetch URLs are frozen once for 48 hours, longer than the retry window, so each recipient does not duplicate attachment bytes in the database; interactive document downloads still expire after five minutes. After 23 hours an ambiguous send becomes uncertain rather than risking duplicate delivery beyond Resend's 24-hour idempotency window. Uncertain sends require provider inspection. Confirmed failed deliveries have explicit idempotent retry preserving the original attempt. Bounces/complaints suppress subsequent email.
 
 The active Studio screen drains bounded batches; Resume delivery continues interrupted work. A daily Vercel cron at 16:45 UTC provides recovery if the browser closes. This does not promise immediate background delivery for every queued email. Preferences distinguish announcements/policies from collaboration/rate requests and are rechecked before first delivery.
 

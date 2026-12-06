@@ -47,11 +47,11 @@ export async function processInfluencerOutbox(ctx:Pick<InfluencerContext,"db"|"s
     const allowed=profile.status==="approved"&&!profile.email_suppressed&&(["collaboration","rate_request"].includes(thread.kind)?profile.receive_collaborations:profile.receive_announcements);
     if(!allowed){checked(await ctx.db.from("influencer_email_outbox").update({state:"cancelled",error_message:"Recipient no longer eligible or opted out.",lease_until:null}).eq("id",item.id));processed++;continue;}
     const files=message.attachment_ids.length?checked(await ctx.db.from("influencer_communication_assets").select("*").in("id",message.attachment_ids).eq("site_id",ctx.site.id)):[];
-    // Freeze bytes, not expiring signed URLs, so provider idempotency sees identical retry payloads.
+    // Freeze 48-hour provider fetch URLs once; the retry window is under 24 hours.
     const emailAttachments=[];
     for(const file of files) {
-     const blob=checked(await ctx.db.storage.from("influencer-private").download(file.storage_path));
-     emailAttachments.push({filename:file.filename,content:Buffer.from(await blob.arrayBuffer()).toString("base64")});
+     const link=checked(await ctx.db.storage.from("influencer-private").createSignedUrl(file.storage_path,172800,{download:file.filename}));
+     emailAttachments.push({filename:file.filename,path:link.signedUrl});
     }
     const portal=`https://${ctx.site.primaryHostname}/my-influencer-communications?thread=${thread.id}`;
     const details=Object.entries(thread.details||{}).filter(([,value])=>Boolean(value)).map(([label,value])=>`<p><strong>${communicationText(label).replaceAll("_"," ")}:</strong> ${communicationText(value)}</p>`).join("");
