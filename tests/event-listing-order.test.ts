@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { eventSpansMultipleDays, sortEventListing } from "../app/lib/eventListingOrder";
+import { eventSpansMultipleDays, sortEventListing, groupHomepageEvents } from "../app/lib/eventListingOrder";
 
 test("a second calendar day qualifies, including DST and leap-day boundaries", () => {
   for (const [date,end_date] of [["2026-12-01","2026-12-02"],["2026-03-07","2026-03-08"],["2026-11-01","2026-11-02"],["2028-02-28","2028-02-29"]]) {
@@ -34,4 +34,42 @@ test("previous events remain reverse chronological, regardless of duration or ol
 test("same-date ordering uses local start time and deterministic ID ties", () => {
   const sample=[{id:"b",date:"2026-12-01",local_start_time:"10:00"},{id:"z",date:"2026-12-01",local_start_time:"09:00"},{id:"a",date:"2026-12-01",local_start_time:"10:00"}];
   assert.deepEqual(sortEventListing(sample).map(row=>row.id),["z","a","b"]);
+});
+
+
+test("homepage excludes carry-over events, honors pins, and prioritizes fresh single-day events", () => {
+  const monday = new Date(2026, 11, 7), sunday = new Date(2026, 11, 13, 23, 59);
+  const events = [
+    {id:"carry-over", date:"2026-11-01", end_date:"2026-12-31"},
+    {id:"new-multi", date:"2026-12-07", end_date:"2026-12-20"},
+    {id:"single-sunday", date:"2026-12-13"},
+    {id:"single-monday", date:"2026-12-07"},
+    {id:"pinned-ongoing", date:"2026-12-01", end_date:"2026-12-10", is_pinned:true},
+    {id:"pinned-new", date:"2026-12-09", is_pinned:true},
+    {id:"expired-pin", date:"2026-12-01", end_date:"2026-12-06", is_pinned:true},
+    {id:"next-week", date:"2026-12-14", is_pinned:true},
+    {id:"invalid", date:"bad", is_pinned:true},
+  ];
+  const original = [...events];
+  const result = groupHomepageEvents(events, monday, sunday);
+  assert.deepEqual(result.thisWeek.map(row => row.id), ["pinned-ongoing","pinned-new","single-monday","single-sunday","new-multi"]);
+  assert.deepEqual(result.later.map(row => row.id), ["next-week"]);
+  assert.deepEqual(events, original);
+  assert.deepEqual(groupHomepageEvents(events.map(row => ({...row,is_pinned:false})), monday, sunday).thisWeek.map(row => row.id), ["single-monday","pinned-new","single-sunday","new-multi"]);
+});
+
+test("homepage week boundaries handle DST and a new year using calendar days", () => {
+  for (const [monday,sunday,prior,first,last,next] of [
+    [new Date(2026,2,2), new Date(2026,2,8), "2026-03-01","2026-03-02","2026-03-08","2026-03-09"],
+    [new Date(2026,11,28), new Date(2027,0,3), "2026-12-27","2026-12-28","2027-01-03","2027-01-04"],
+  ] as const) {
+    const result = groupHomepageEvents([
+      {id:"prior",date:prior,end_date:next},
+      {id:"first",date:first},
+      {id:"last",date:last},
+      {id:"next",date:next},
+    ], monday, sunday);
+    assert.deepEqual(result.thisWeek.map(row => row.id), ["first","last"]);
+    assert.deepEqual(result.later.map(row => row.id), ["next"]);
+  }
 });
