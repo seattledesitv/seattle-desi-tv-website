@@ -12,7 +12,7 @@ import { getSupabaseBrowserClient } from "./lib/supabaseBrowser";
 import { useCurrentSite } from "./lib/sites/SiteContext";
 import { forSite } from "./lib/sites/query";
 import { optimizedImageUrl } from "./components/SafeImage";
-import { effectiveEventEnd, parseEventDate } from "./lib/eventDates";
+import { parseEventDate } from "./lib/eventDates";
 import { groupHomepageEvents } from "./lib/eventListingOrder";
 
 const supabase = getSupabaseBrowserClient();
