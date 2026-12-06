@@ -4,6 +4,8 @@ import PressReleaseEditor from "../app/components/pressReleases/PressReleaseEdit
 import PressReleaseBody from "../app/components/pressReleases/PressReleaseBody";
 import PressReleaseForm from "../app/components/pressReleases/PressReleaseForm";
 import PressReleasePinControl from "../app/components/pressReleases/PressReleasePinControl";
+import PinToTopControl from "../app/components/PinToTopControl";
+import { sortEventListing } from "../app/lib/eventListingOrder";
 import PressReleaseGallery from "../app/components/pressReleases/PressReleaseGallery";
 import { SiteProvider } from "../app/lib/sites/SiteContext";
 
@@ -51,4 +53,21 @@ function PinPreview() {
     </article>)}
   </main>;
 }
-createRoot(document.getElementById("root")!).render(location.pathname === "/pinning" ? <PinPreview /> : location.pathname === "/attachments" ? <AttachmentPreview /> : location.pathname === "/gallery" ? <GalleryPreview /> : <Preview />);
+function EventOrderPreview() {
+ const [rows,setRows]=useState([
+  {id:"multi",date:"2026-12-01",end_date:"2026-12-31",is_pinned:false},
+  {id:"single",date:"2026-12-20",end_date:null,is_pinned:false}
+ ]);
+ const [fail,setFail]=useState(false);
+ return <main>
+  <button onClick={()=>setFail(!fail)}>Toggle event pin failure</button>
+  {sortEventListing(rows).map(row=><article key={row.id} aria-label={row.id}>
+   <h2>{row.id}</h2>
+   <PinToTopControl pinned={row.is_pinned} saving={false} onToggle={async value=>{
+    if(fail) throw new Error("Event pin could not be saved.");
+    setRows(current=>current.map(item=>item.id===row.id?{...item,is_pinned:value}:item));
+   }}/>
+  </article>)}
+ </main>;
+}
+createRoot(document.getElementById("root")!).render(location.pathname === "/event-order" ? <EventOrderPreview /> : location.pathname === "/pinning" ? <PinPreview /> : location.pathname === "/attachments" ? <AttachmentPreview /> : location.pathname === "/gallery" ? <GalleryPreview /> : <Preview />);

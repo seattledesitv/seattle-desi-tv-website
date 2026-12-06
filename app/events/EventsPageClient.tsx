@@ -12,6 +12,7 @@ import { DEFAULT_EVENT_TIMEZONE, formatEventTime } from "../lib/eventTime";
 import { effectiveEventEnd, eventOccursOn, formatEventDateRange } from "../lib/eventDates";
 import { useCurrentSite } from "../lib/sites/SiteContext";
 import { forSite } from "../lib/sites/query";
+import { sortEventListing, eventSpansMultipleDays } from "../lib/eventListingOrder";
 
 const supabase = getSupabaseBrowserClient();
 const CLOUDINARY_CLOUD_NAME = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "";
@@ -23,6 +24,7 @@ type EventRow = {
   title: string;
   date: string;
   end_date?: string | null;
+  is_pinned?: boolean;
   location: string;
   description?: string | null;
   image?: string | null;
@@ -240,7 +242,7 @@ export default function EventsPageClient({ initialEvents = [] }: { initialEvents
   }, [organizations, organizationSearch]);
 
   async function loadEvents() {
-    const { data, error } = await forSite(supabase.from("events").select("id,title,date,end_date,local_start_time,local_end_time,event_timezone,location,description,image,image_urls,ticket_url,created_by,media_partner_status"), site.id).eq("status", "approved").eq("visibility", "public").order("date", { ascending: true });
+    const { data, error } = await forSite(supabase.from("events").select("id,title,date,end_date,is_pinned,local_start_time,local_end_time,event_timezone,location,description,image,image_urls,ticket_url,created_by,media_partner_status"), site.id).eq("status", "approved").eq("visibility", "public").order("date", { ascending: true });
     if (error) {
       setEvents([]);
       setMessage(`Could not load events: ${error.message}`);
@@ -622,7 +624,7 @@ export default function EventsPageClient({ initialEvents = [] }: { initialEvents
       const end = effectiveEventEnd(event.date, event.end_date);
       return start && end && (eventPeriod === "previous" ? end < today : end >= today);
     });
-    return eventPeriod === "previous" ? matches.reverse() : matches;
+    return sortEventListing(matches, eventPeriod);
   }, [events, eventPeriod]);
   const years = useMemo(() => Array.from(new Set(periodEvents.map((event) => parseDate(event.date)?.getFullYear()).filter(Boolean) as number[])).sort((a, b) => (eventPeriod === "previous" ? b - a : a - b)), [periodEvents, eventPeriod]);
   const filteredEvents = useMemo(
@@ -697,7 +699,7 @@ export default function EventsPageClient({ initialEvents = [] }: { initialEvents
       <article className="flex h-full flex-col overflow-hidden rounded-2xl border bg-white shadow-sm">
         <EventImageSlider event={event} />
         <div className="flex flex-1 flex-col p-5">
-          <div className="mb-3 flex flex-wrap gap-2">{isPast && <span className="w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-black uppercase text-slate-600">Previous event</span>}{event.media_partner_status === "approved" && <span className="w-fit rounded-full bg-pink-100 px-3 py-1 text-xs font-black uppercase text-pink-800">SDTV Media Partner</span>}</div>
+          <div className="mb-3 flex flex-wrap gap-2">{!isPast && event.is_pinned && <span className="w-fit rounded-full bg-amber-100 px-3 py-1 text-xs font-black uppercase text-amber-900">Pinned</span>}{eventSpansMultipleDays(event) && <span className="w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">Multi-day event</span>}{isPast && <span className="w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-black uppercase text-slate-600">Previous event</span>}{event.media_partner_status === "approved" && <span className="w-fit rounded-full bg-pink-100 px-3 py-1 text-xs font-black uppercase text-pink-800">SDTV Media Partner</span>}</div>
           <h2 className="text-xl font-black">{event.title}</h2>
           <p className="mt-1 text-gray-500">
             {formatEventDateRange(event.date, event.end_date)} · {formatEventTime(event.local_start_time, event.local_end_time, event.event_timezone)} · {event.location}

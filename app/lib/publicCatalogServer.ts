@@ -21,7 +21,7 @@ export async function getInitialPublicEvents(siteId: string | null) {
   try {
     const query = db
       .from("events")
-      .select("id,title,date,end_date,local_start_time,local_end_time,event_timezone,location,description,image,image_urls,ticket_url,created_by,media_partner_status")
+      .select("id,title,date,end_date,is_pinned,local_start_time,local_end_time,event_timezone,location,description,image,image_urls,ticket_url,created_by,media_partner_status")
       .eq("status", "approved")
       .eq("visibility", "public")
       .order("date", { ascending: true });
