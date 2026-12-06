@@ -323,3 +323,11 @@ Press releases have a non-null is_pinned flag, default false. Public market-scop
 Studio displays Pin to top/Unpin controls for approved or already pinned releases. Components call usePressReleases → PressReleaseService → repository → set_press_release_pinned RPC. The RPC checks administrator membership and binds the update to both release ID and market. A security-definer trigger also guards direct inserts/updates of is_pinned because owner RLS policies otherwise allow broad record edits. Owners cannot alter pins through direct API calls. Normal content edits can still return pinned releases to moderation. Existing RLS policies are retained.
 
 Apply 20261109120000_add_press_release_pinning.sql before deploying the app. It adds the flag, partial ordering index, protected RPC, and pin-change guard. No new dependency is required.
+
+## Event list priority and multi-day events
+
+Upcoming events are ordered by a pure shared helper: pinned first, then single-calendar-day events, then unpinned events whose valid end_date is later than date. Each group is chronological with local-start-time/ID tie breakers. UTC calendar-day parsing avoids DST duration errors; empty/same-day/invalid/reversed end dates do not create multi-day events. Previous events remain reverse chronological, ignoring pins. Existing period, month, market, approval, visibility and search filters remain unchanged. Calendar placement remains on actual dates.
+
+The initial public event loader and browser refresh both select is_pinned. Studio Events provides Pin to top/Unpin controls and a pinned-only toggle. These use useEventPinning → eventPinService → eventPinRepository → set_event_pinned RPC. The reusable PinToTopControl preserves existing press-release pin behavior through a compatibility re-export. No new dependencies.
+
+Apply 20261206120000_add_event_pinning.sql before deploying. It adds a false-default flag, an admin-authorized market-scoped RPC, and a trigger blocking direct non-admin pin changes. Only approved public events can be newly pinned. Normal owner edits may still return pinned records to moderation, and expired pins do not revive past events. Homepage featured/featured_order values and controls are independent and unchanged.

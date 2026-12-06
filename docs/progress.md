@@ -2,6 +2,8 @@
 
 ## Current status
 
+- Upcoming event listings now place pinned events first, then single-day events, then unpinned multi-day events (any end date later than the start date). Added independent admin event pins and a pinned-only Studio filter. Requires `20261206120000_add_event_pinning.sql` before deployment. Previous-event chronology and homepage Featured Hero selections remain unchanged. Includes calendar/DST/order unit tests, pin/unpin browser checks, SQL authorization/market/moderation/Hero-preservation checks, and existing press-release regression coverage.
+
 - Added administrator Pin to top/Unpin controls for press releases. Multiple pins lead the public list while retaining release-date order within each group. Public cards identify pinned releases. Requires `20261109120000_add_press_release_pinning.sql` before deployment; includes database checks for admin-only pinning, direct API tampering, market scoping, ordering, unpinning and preserved moderation, plus browser checks for controls and failure handling.
 
 - Fixed the release viewer's collapsed image area by giving the modal and image container explicit heights. The popup now shows one large image with overlaid left/right arrows, counter and Close; no thumbnail strip. Added desktop/mobile image-size regression checks. Audited the public anniversary release: WhatsApp receives the correct, publicly accessible primary image in initial HTML metadata. No database migration or new dependency is needed.
