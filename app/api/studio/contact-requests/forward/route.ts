@@ -1,3 +1,5 @@
+import { onboardingCompletionRepository } from "../../../../lib/contactRequests/repositories/onboardingCompletionRepository";
+import { syncOnboardingCompletion } from "../../../../lib/contactRequests/services/onboardingCompletionService";
 import { contactHandoffContext, contactHandoffFailure } from "../../../../lib/contactRequests/server";
 import { validTeamEmail } from "../../../../lib/contactRequests/forwarding";
 import { prepareContactHandoff, sendContactHandoff } from "../../../../lib/contactRequests/services/contactForwardService";
@@ -10,8 +12,9 @@ export async function GET(request:Request) {
 }
 export async function POST(request:Request) {
   try {
-    const {context,dependencies}=await contactHandoffContext(request);
+    const {context,dependencies,db}=await contactHandoffContext(request);
     const input=await request.json();
+    if(input.action==="sync_completion") return Response.json(await syncOnboardingCompletion(onboardingCompletionRepository(db,context.siteId)));
     if(input.action==="preview") return Response.json(await prepareContactHandoff(context,input,dependencies));
     if(input.action==="send") {
       if(!process.env.RESEND_API_KEY) return Response.json({error:"Email sending is not configured."},{status:503});
