@@ -99,7 +99,7 @@ function ContactForwardPreview(){
 
 
 const conversationRequestId="11111111-aaaa-aaaa-aaaa-111111111111";
-let conversationFixtureMessages:ContactMessage[]=[];
+const conversationFixtureMessages:ContactMessage[]=[];
 let conversationFixtureFail=false;
 if(location.pathname==="/contact-conversation-preview"){
  ContactConversationService.read=async()=>({request:{name:"Applicant",email:"applicant@example.com",interest:"Volunteer",message:"I would like to join."},messages:[...conversationFixtureMessages],email_configured:true});
