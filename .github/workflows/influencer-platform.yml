@@ -38,7 +38,7 @@ jobs:
           psql -h localhost -U postgres -d influencer_tests -v ON_ERROR_STOP=1 -f tests/event-pinning.sql
           psql -h localhost -U postgres -d influencer_tests -v ON_ERROR_STOP=1 -f tests/influencer-communications.sql
       - run: npm ci
-      - run: npx tsx --test tests/influencer-communications.test.ts tests/event-listing-order.test.ts tests/contact-request-forwarding.test.ts
+      - run: npx tsx --test tests/influencer-communications.test.ts tests/event-listing-order.test.ts tests/contact-request-forwarding.test.ts tests/contact-onboarding-completion.test.ts
       - name: Lint influencer modules and browser fixtures
         run: npx eslint app/lib/influencers app/hooks/useInfluencerProfiles.ts app/hooks/useInfluencerCommunications.ts app/components/influencers app/api/influencers app/api/webhooks/influencer-email app/api/cron/influencer-emails app/studio/influencers app/studio/influencer-communications app/my-influencer-profile app/my-influencer-communications tests
       - name: Lint existing sign-in route without changing its legacy rules
