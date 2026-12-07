@@ -18,6 +18,7 @@ export async function contactHandoffContext(request: Request) {
   const service=process.env.SUPABASE_SERVICE_ROLE_KEY||process.env.SUPABASE_SECRET_KEY;
   const db=service?createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}}):auth;
   return {
+    db,
     context:{siteId:site.id,siteName:site.name,siteShortName:site.shortName,hostname:site.primaryHostname,timezone:site.timezone,actorId:data.user.id,actorEmail:data.user.email||""},
     dependencies:{loadTeam:(siteId:string)=>repository.loadHandoffTeam(db,siteId),loadRequests:(siteId:string,ids:string[])=>repository.loadHandoffRequests(db,siteId,ids),deliver:repository.deliverHandoffEmail},
   };
