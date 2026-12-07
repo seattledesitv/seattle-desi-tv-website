@@ -762,3 +762,5 @@ Added request checkboxes, filtered select-all/clear controls, explicit team-memb
 Validation is provided by contact-request-forwarding unit/service tests, browser review/recipient/failure regressions, existing app regressions, lint, TypeScript and build. No real contact-request details are emailed during automated verification. Provider acceptance is reported as sent; mailbox delivery and actual onboarding progress are not inferred.
 
 Contact Request tracked responses: Studio rich text composer and history, secure website reply links, needs-reply indicators, durable send/retry state and service-only storage. Requires the contact_request_conversations migration. Direct inbox replies are not imported.
+
+Daily admin summary includes new website contacts and incoming website conversation replies, details/previews, scoped reporting-window queries, direct Studio conversation links and archive counts. No additional migration.

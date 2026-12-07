@@ -19,3 +19,7 @@ Public reply submission is transactional, idempotent by message ID and limited t
 ## Verification
 
 CI covers SQL migration repeatability, restricted grants, foreign-market rejection, duplicate sends/replies, delivery leases and provider windows, email-change/expired-link rejection, and needs-reply tracking. Unit tests verify sanitization, canonical recipients, frozen retries and changed-email protection. Browser tests cover composing, failure/retry, history and secure website replies without sending real emails.
+
+## Daily admin summary
+
+The existing daily admin digest now includes new contact request details and new website conversation replies from its previous 24-hour reporting window. Sections include name, email, phone, request type, current status, received time, a plain text preview (up to 1,000 characters), and an authenticated link opening that request conversation. New contacts and replies contribute to the subject update count and delivery archive counts, and appear in the Studio activity report too. Queries are market-scoped and use inclusive start/exclusive end dates. Section failures are reported without suppressing the rest of the digest. This monitors website submissions and website replies; it does not monitor an email inbox. The existing digest schedule/recipient is reused; no new SQL or cron is needed.

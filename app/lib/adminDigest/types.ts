@@ -49,6 +49,7 @@ export type DailyAdminDigest = {
   teamMemberRequests: DigestRoleRequest[];
   submissions: DigestSubmissionSection[];
   unlistedEventRsvps: DigestUnlistedEventRsvp[];
+  contactActivity?: DigestContactActivity;
 };
 
 export type AdminDigestDelivery = {
@@ -66,3 +67,6 @@ export type AdminDigestDelivery = {
   created_at: string;
   sent_at: string | null;
 };
+
+export type DigestContactActivityItem={id:string;requestId:string;name:string;email:string;phone:string;interest:string;message:string;status:string;createdAt:string};
+export type DigestContactActivity={requests:DigestContactActivityItem[];replies:DigestContactActivityItem[];errors:string[]};

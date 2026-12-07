@@ -114,6 +114,7 @@ export default function StudioContactRequestsPage() {
     setRequests(result.data || []);
     try {const result=await ContactConversationService.summaries();setConversationSummaries(result.summaries);setConversationError("");}
     catch(error){setConversationError(error instanceof Error?error.message:"Could not load conversation indicators.");}
+    return result.data || [];
   }
 
   async function updateStatus(id: string, status: string) {
@@ -148,7 +149,9 @@ export default function StudioContactRequestsPage() {
       return;
     }
 
-    await loadData(true);
+    const loaded=await loadData(true);
+    const linkedRequest=new URLSearchParams(window.location.search).get("request");
+    if(linkedRequest&&loaded?.some(request=>request.id===linkedRequest))setConversationId(linkedRequest);
     setMessage("");
     setLoading(false);
   }
