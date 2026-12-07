@@ -11,7 +11,7 @@ export async function listContactDigestActivity(db:SupabaseClient,since:string,u
    let query=db.from(table).select(fields).eq("site_id",siteId).gte("created_at",since).lt("created_at",until).order("created_at").order("id");
    if(inbound)query=query.eq("direction","inbound").eq("delivery_state","received");
    const {data,error}=await query.range(offset,offset+999);if(error)throw error;
-   rows.push(...(data||[]));if(!data||data.length<1000)return rows;
+   rows.push(...((data||[]) as unknown as Row[]));if(!data||data.length<1000)return rows;
   }
  }
  await Promise.all([
