@@ -13,3 +13,5 @@ The server verifies administrator access, resolves the active market, reloads th
 Unchanged retries within the same reviewed handoff use one Resend idempotency key and a stable payload. An intentional new review after returning to editing uses a new handoff ID. No new database tables, migrations, API keys or packages are required. Existing RESEND_API_KEY and RESEND_FROM_EMAIL are reused. Team members need a valid email in the existing team directory.
 
 Verification: unit/service tests cover validation, private recipient allowlisting, per-market lookups, unchanged retries, changed/expired previews and HTML escaping. Browser tests cover recipient selection, complete email preview, the explicit send action and retry after failure. Existing site tests, lint, TypeScript and production build are required. No real email is sent during these tests; a live mailbox round trip is not claimed.
+
+Each request also has a Shared with onboarding team status button. Use it to record a completed handoff, including one arranged outside the website. The status appears as a blue badge and is available in the Status filter. This manual status action does not send an email.

@@ -10,7 +10,7 @@ import { useCurrentSite } from "../../lib/sites/SiteContext";
 
 const supabase = getSupabaseBrowserClient();
 
-const STATUSES = ["new", "reviewing", "responded", "closed"];
+const STATUSES = ["new", "reviewing", "shared_with_onboarding_team", "responded", "closed"];
 
 type ContactRequest = {
   id: string;
@@ -43,6 +43,7 @@ function statusClass(status?: string | null) {
   const value = normalize(status || "new").toLowerCase();
   if (value === "new") return "bg-pink-50 text-pink-700";
   if (value === "reviewing") return "bg-yellow-50 text-yellow-800";
+  if (value === "shared_with_onboarding_team") return "bg-blue-100 text-blue-800";
   if (value === "responded") return "bg-green-50 text-green-700";
   if (value === "closed") return "bg-slate-100 text-slate-600";
   return "bg-slate-100 text-slate-700";
@@ -231,6 +232,7 @@ export default function StudioContactRequestsPage() {
                       {request.email && <a href={mailto} onClick={() => updateStatus(request.id, "responded")} className="bg-pink-600 text-white px-4 py-2 rounded-xl font-bold text-sm">Respond</a>}
                       {request.phone && <a href={`tel:${request.phone}`} className="bg-slate-900 text-white px-4 py-2 rounded-xl font-bold text-sm">Call</a>}
                       <button onClick={() => updateStatus(request.id, "reviewing")} className="bg-yellow-100 text-yellow-900 px-4 py-2 rounded-xl font-bold text-sm">Reviewing</button>
+                      <button onClick={() => updateStatus(request.id, "shared_with_onboarding_team")} className="bg-blue-100 text-blue-900 px-4 py-2 rounded-xl font-bold text-sm">Shared with onboarding team</button>
                       <button onClick={() => updateStatus(request.id, "closed")} className="bg-slate-100 text-slate-900 px-4 py-2 rounded-xl font-bold text-sm">Close</button>
                     </div>
                   </div>
