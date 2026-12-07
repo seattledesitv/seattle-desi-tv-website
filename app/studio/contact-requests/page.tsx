@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import StudioHeader from "../../components/StudioHeader";
+import ContactConversationPanel from "../../components/contactRequests/ContactConversationPanel";
+import {ContactConversationService} from "../../lib/contactRequests/services/conversationClientService";
+import type {ConversationSummary} from "../../lib/contactRequests/conversationTypes";
 import ContactRequestForwardPanel from "../../components/contactRequests/ContactRequestForwardPanel";
 import { ContactForwardClientService } from "../../lib/contactRequests/services/contactForwardClientService";
 import { MAX_HANDOFF_REQUESTS } from "../../lib/contactRequests/types";
@@ -51,14 +54,6 @@ function statusClass(status?: string | null) {
   return "bg-slate-100 text-slate-700";
 }
 
-function responseBody(request: ContactRequest, siteName: string) {
-  const isInfluencerBusiness = normalize(request.interest).toLowerCase().includes("influencer coverage");
-  if (isInfluencerBusiness) {
-    return [`Hello ${request.name?.split(" - ")[0] || ""},`, ``, `Thank you for submitting a ${siteName} influencer coverage request.`, ``, `We reviewed your request and would like to connect on the next steps, including campaign goals, timing, creator fit, deliverables, and package options.`, ``, `Please share a few times that work for a quick discussion.`, ``, `Thank you,`, `${siteName} Team`].join("\n");
-  }
-  return [`Hello ${request.name || ""},`, ``, `Thank you for contacting ${siteName}.`, ``, `We received your request and our team would like to follow up with next steps.`, ``, `Thank you,`, `${siteName} Team`].join("\n");
-}
-
 export default function StudioContactRequestsPage() {
   const site = useCurrentSite();
   const [loading, setLoading] = useState(true);
@@ -73,6 +68,9 @@ export default function StudioContactRequestsPage() {
   const [selectedIds,setSelectedIds]=useState<string[]>([]);
   const [forwardOpen,setForwardOpen]=useState(false);
   const [forwardMessage,setForwardMessage]=useState("");
+  const [conversationId,setConversationId]=useState<string|null>(null);
+  const [conversationSummaries,setConversationSummaries]=useState<ConversationSummary[]>([]);
+  const [conversationError,setConversationError]=useState("");
   const canAccess = Boolean(user && isAdminRole(role));
   const selectedRequests=requests.filter(request=>selectedIds.includes(request.id));
 
@@ -114,6 +112,8 @@ export default function StudioContactRequestsPage() {
     }
 
     setRequests(result.data || []);
+    try {const result=await ContactConversationService.summaries();setConversationSummaries(result.summaries);setConversationError("");}
+    catch(error){setConversationError(error instanceof Error?error.message:"Could not load conversation indicators.");}
   }
 
   async function updateStatus(id: string, status: string) {
@@ -125,7 +125,7 @@ export default function StudioContactRequestsPage() {
   }
 
   async function init() {
-    setSelectedIds([]);setForwardOpen(false);setForwardMessage("");
+    setSelectedIds([]);setForwardOpen(false);setForwardMessage("");setConversationId(null);
     setLoading(true);
     setMessage("Checking access...");
     const sessionResult = await supabase.auth.getSession();
@@ -166,7 +166,7 @@ export default function StudioContactRequestsPage() {
             <p className="mt-2 text-sm text-slate-400">Opening or refreshing checks team-joining requests against approved team access using the same email. You can also mark onboarding completed manually.</p>
             {user?.email && <p className="text-slate-400 text-sm mt-2">Logged in as {user.email} · Role: {role || "none"}</p>}
           </div>
-          <button disabled={forwardOpen} onClick={init} className="bg-white text-slate-950 px-5 py-3 rounded-xl font-bold">Refresh</button>
+          <button disabled={forwardOpen||Boolean(conversationId)} onClick={init} className="bg-white text-slate-950 px-5 py-3 rounded-xl font-bold">Refresh</button>
         </div>
 
         {loading && <div className="bg-white/10 rounded-2xl p-6">{message}</div>}
@@ -201,6 +201,8 @@ export default function StudioContactRequestsPage() {
               </label>
             </section>
 
+            {conversationError&&<p role="alert" className="rounded-xl bg-amber-50 p-4 text-amber-900">{conversationError}</p>}
+            {conversationId&&<ContactConversationPanel key={conversationId} requestId={conversationId} onClose={()=>setConversationId(null)} onUpdated={()=>void loadData()}/>}
             {forwardMessage&&<p role="status" className="rounded-2xl bg-green-100 p-4 font-bold text-green-900">{forwardMessage}</p>}
             <section aria-label="Select requests for onboarding" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/10 p-5">
               <div><p className="font-black">{selectedIds.length} selected</p><p className="mt-1 text-sm text-slate-300">Up to {MAX_HANDOFF_REQUESTS} requests per handoff.{selectedIds.some(id=>!filteredRequests.some(row=>row.id===id))?" Some selected requests are outside the current filter.":""}</p></div>
@@ -214,8 +216,7 @@ export default function StudioContactRequestsPage() {
               onSent={result=>{setForwardOpen(false);setSelectedIds([]);setForwardMessage("Sent "+result.request_count+" request(s) to "+result.recipient_count+" team member(s) for onboarding.");}}/>}
             <section className="grid gap-4">
               {filteredRequests.map((request) => {
-                const subject = normalize(request.interest).toLowerCase().includes("influencer coverage") ? `SDTV influencer coverage request - ${request.name || "Business"}` : `Seattle Desi TV follow up - ${request.interest || "Request"}`;
-                const mailto = `mailto:${request.email || ""}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(responseBody(request, site.name))}`;
+                const summary=conversationSummaries.find(row=>row.request_id===request.id);
                 return <article key={request.id} className="bg-white text-slate-950 rounded-2xl p-5 shadow-xl">
                   <label className="mb-4 flex items-center gap-3 text-sm font-black text-pink-700">
                     <input type="checkbox" aria-label={"Select request from "+(request.name||"Unnamed contact")+" ("+(request.email||request.id)+")"}
@@ -227,6 +228,7 @@ export default function StudioContactRequestsPage() {
                     <div>
                       <div className="flex flex-wrap gap-2 items-center">
                         <h2 className="text-2xl font-black">{request.name || "Unnamed contact"}</h2>
+                        {summary?.awaiting_team&&<span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-black text-blue-900">Needs reply</span>}
                         {request.interest && <span className="bg-pink-50 text-pink-600 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wide">{request.interest}</span>}
                         <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wide ${statusClass(request.status)}`}>{label(request.status || "new")}</span>
                       </div>
@@ -238,7 +240,7 @@ export default function StudioContactRequestsPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {request.email && <a href={mailto} onClick={() => updateStatus(request.id, "responded")} className="bg-pink-600 text-white px-4 py-2 rounded-xl font-bold text-sm">Respond</a>}
+                      <button type="button" disabled={forwardOpen||Boolean(conversationId)} onClick={()=>{setConversationId(request.id);window.scrollTo({top:0,behavior:"smooth"});}} className="bg-pink-600 text-white px-4 py-2 rounded-xl font-bold text-sm disabled:opacity-50">{summary?"Respond / history":"Respond"}</button>
                       {request.phone && <a href={`tel:${request.phone}`} className="bg-slate-900 text-white px-4 py-2 rounded-xl font-bold text-sm">Call</a>}
                       <button onClick={() => updateStatus(request.id, "reviewing")} className="bg-yellow-100 text-yellow-900 px-4 py-2 rounded-xl font-bold text-sm">Reviewing</button>
                       <button onClick={() => updateStatus(request.id, "shared_with_onboarding_team")} className="bg-blue-100 text-blue-900 px-4 py-2 rounded-xl font-bold text-sm">Shared with onboarding team</button>

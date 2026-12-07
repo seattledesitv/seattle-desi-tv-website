@@ -1,3 +1,7 @@
+import ContactConversationPanel from "../app/components/contactRequests/ContactConversationPanel";
+import PublicContactConversationPage from "../app/contact-conversation/page";
+import {ContactConversationService} from "../app/lib/contactRequests/services/conversationClientService";
+import type {ContactMessage} from "../app/lib/contactRequests/conversationTypes";
 import ContactRequestForwardForm from "../app/components/contactRequests/ContactRequestForwardForm";
 import { buildHandoffEmail } from "../app/lib/contactRequests/forwarding";
 import type { HandoffPreview } from "../app/lib/contactRequests/types";
@@ -93,4 +97,22 @@ function ContactForwardPreview(){
  onSend={()=>{if(fail){setError("Delivery interrupted. Retry this reviewed handoff.");return;}setResult(JSON.stringify({request_ids:requests.map(r=>r.id),to:team.filter(t=>recipientIds.includes(t.id)).map(t=>t.email)}));}}/><output data-testid="forward-result">{result}</output></main>;
 }
 
-createRoot(document.getElementById("root")!).render(location.pathname === "/contact-forward-preview" ? <ContactForwardPreview /> : location.pathname === "/influencer-preview" ? <InfluencerPreview /> : location.pathname === "/event-order" ? <EventOrderPreview /> : location.pathname === "/pinning" ? <PinPreview /> : location.pathname === "/attachments" ? <AttachmentPreview /> : location.pathname === "/gallery" ? <GalleryPreview /> : <Preview />);
+
+const conversationRequestId="11111111-aaaa-aaaa-aaaa-111111111111";
+let conversationFixtureMessages:ContactMessage[]=[];
+let conversationFixtureFail=false;
+if(location.pathname==="/contact-conversation-preview"){
+ ContactConversationService.read=async()=>({request:{name:"Applicant",email:"applicant@example.com",interest:"Volunteer",message:"I would like to join."},messages:[...conversationFixtureMessages],email_configured:true});
+ ContactConversationService.send=async(input)=>{
+  if(!conversationFixtureMessages.some(row=>row.id===input.message_id))conversationFixtureMessages.push({id:String(input.message_id),direction:"outbound",subject:String(input.subject),body_html:String(input.body_html),created_at:new Date().toISOString(),delivery_state:"sent",recipient_email:"applicant@example.com"});
+  if(conversationFixtureFail){conversationFixtureFail=false;throw Error("Connection interrupted after saving");}
+  return {id:String(input.message_id),messages:[...conversationFixtureMessages]};
+ };
+ ContactConversationService.revoke=async()=>({ok:true});
+ ContactConversationService.process=async()=>({ok:true});
+}
+function ContactConversationPreview(){
+ return <main className="mx-auto max-w-4xl p-5"><button onClick={()=>{conversationFixtureFail=true;}}>Simulate interrupted send</button><ContactConversationPanel requestId={conversationRequestId} onClose={()=>{}} onUpdated={()=>{}}/></main>;
+}
+
+createRoot(document.getElementById("root")!).render(location.pathname === "/contact-conversation-preview" ? <ContactConversationPreview/> : location.pathname === "/contact-reply-preview" ? <PublicContactConversationPage/> : location.pathname === "/contact-forward-preview" ? <ContactForwardPreview /> : location.pathname === "/influencer-preview" ? <InfluencerPreview /> : location.pathname === "/event-order" ? <EventOrderPreview /> : location.pathname === "/pinning" ? <PinPreview /> : location.pathname === "/attachments" ? <AttachmentPreview /> : location.pathname === "/gallery" ? <GalleryPreview /> : <Preview />);
