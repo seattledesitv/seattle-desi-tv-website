@@ -1,4 +1,5 @@
 -- Isolated CI fixture after contact-request-conversations.sql. Never run on a deployed project.
+select set_config('request.jwt.claim.role','service_role',false);
 alter table public.contact_requests add column if not exists phone text;
 alter table public.contact_requests add column if not exists source text;
 alter table public.influencer_profiles add column if not exists public_listing boolean default false;
