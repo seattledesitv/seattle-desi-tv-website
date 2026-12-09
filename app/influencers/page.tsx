@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import SiteHeader from "../components/SiteHeader";
 import SiteFooter from "../components/SiteFooter";
 import SafeImage from "../components/SafeImage";
+import {orderInfluencers,type InfluencerDirectoryMode} from "../lib/influencers/directoryOrder";
 import {useInfluencerShortlist} from "../hooks/useInfluencerShortlist";
 import {InfluencerBriefService} from "../lib/influencerBriefs/services/briefClientService";
 import type {PublicCreator} from "../lib/influencerBriefs/types";
@@ -19,14 +20,6 @@ const platformFields = [
   ["YouTube", "youtube_url"],
   ["Website", "website_url"],
 ] as const;
-
-function followerNumber(value?: string | null) {
-  const clean = String(value || "").trim().toLowerCase().replace(/,/g, "");
-  const number = Number.parseFloat(clean.replace(/[^0-9.]/g, "")) || 0;
-  if (clean.includes("m")) return number * 1_000_000;
-  if (clean.includes("k")) return number * 1_000;
-  return number;
-}
 
 function profilePlatforms(profile: InfluencerProfile) {
   return platformFields.filter(([, field]) => Boolean(profile[field])).map(([label]) => label);
@@ -49,6 +42,7 @@ function InfluencerCard({ profile, onView, chosen, onToggle }: { profile: Influe
       <div className="flex min-w-0 flex-col py-1">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0"><h2 className="break-words text-xl font-black leading-tight">{profile.full_name}</h2><p className="mt-2 text-sm font-bold text-slate-500">⌖ {profile.city || "Washington"}</p></div>
+          {profile.is_pinned&&<span className="rounded-full bg-yellow-100 px-2 py-1 text-xs font-bold text-yellow-900">Featured</span>}
           {profile.follower_count && <span className="shrink-0 rounded-xl bg-yellow-50 px-2.5 py-2 text-center text-sm font-black text-yellow-900">{profile.follower_count}<span className="block text-[9px] font-bold uppercase">followers</span></span>}
         </div>
         {profile.niche && <span className="mt-3 w-fit rounded-full bg-pink-50 px-3 py-1.5 text-xs font-black text-pink-700">{profile.niche}</span>}
@@ -116,7 +110,7 @@ export default function InfluencersPage() {
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     const rows = profiles.filter((profile) => (!query || `${profile.full_name} ${profile.bio || ""} ${profile.niche || ""} ${profile.city || ""}`.toLowerCase().includes(query)) && (!niche || profile.niche === niche) && (!location || (profile.city || "Washington") === location) && (!platform || profilePlatforms(profile).some((item) => item === platform)));
-    if (followerOrder) rows.sort((a, b) => followerOrder === "high" ? followerNumber(b.follower_count) - followerNumber(a.follower_count) : followerNumber(a.follower_count) - followerNumber(b.follower_count));
+    if (followerOrder) return orderInfluencers(rows,followerOrder as InfluencerDirectoryMode);
     return rows;
   }, [profiles, search, niche, location, platform, followerOrder]);
 
@@ -130,8 +124,9 @@ export default function InfluencersPage() {
         <select aria-label="Filter by niche" value={niche} onChange={(event) => setNiche(event.target.value)} className="rounded-xl border border-slate-200 px-3 py-3"><option value="">All niches</option>{niches.map((item) => <option key={item}>{item}</option>)}</select>
         <select aria-label="Filter by platform" value={platform} onChange={(event) => setPlatform(event.target.value)} className="rounded-xl border border-slate-200 px-3 py-3"><option value="">All platforms</option>{platformFields.map(([label]) => <option key={label}>{label}</option>)}</select>
         <select aria-label="Filter by location" value={location} onChange={(event) => setLocation(event.target.value)} className="rounded-xl border border-slate-200 px-3 py-3"><option value="">All locations</option>{locations.map((item) => <option key={item}>{item}</option>)}</select>
-        <select aria-label="Sort by followers" value={followerOrder} onChange={(event) => setFollowerOrder(event.target.value)} className="rounded-xl border border-slate-200 px-3 py-3"><option value="">Followers</option><option value="high">Highest first</option><option value="low">Lowest first</option></select>
+        <select aria-label="Sort influencers" value={followerOrder} onChange={(event) => setFollowerOrder(event.target.value)} className="rounded-xl border border-slate-200 px-3 py-3"><option value="">SDTV recommended order</option><option value="followers_desc">Followers: highest first</option><option value="followers_asc">Followers: lowest first</option><option value="name">Name: A–Z</option><option value="newest">Newest profiles</option></select>
       </div>
+      <p className="mb-5 text-sm text-slate-500">Featured creators stay first. Other results follow the selected order.</p>
       {shortlist.error&&<p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-red-800">{shortlist.error}</p>}
       {shortlist.ids.length>0&&<section aria-label="Your influencer shortlist" className="sticky top-4 z-30 mb-6 rounded-2xl border border-pink-200 bg-white p-4 shadow-xl"><div className="flex flex-wrap items-center justify-between gap-3"><p className="font-black">{shortlist.ids.length}/10 influencers selected</p><div className="flex gap-3"><button onClick={shortlist.clear} className="rounded-xl border px-4 py-2 font-bold">Clear shortlist</button><a href={shortlist.href} className="rounded-xl bg-pink-600 px-4 py-2 font-black text-white">Share requirements with SDTV →</a></div></div><div className="mt-3 flex flex-wrap gap-2">{shortlist.selected.map(row=><button key={row.id} onClick={()=>shortlist.toggle(row.id)} aria-label={"Remove "+row.full_name} className="rounded-full bg-pink-50 px-3 py-1 text-sm font-bold text-pink-800">{row.full_name} ×</button>)}</div><p className="mt-3 text-sm text-slate-500">SDTV will coordinate your request. Availability and bookings are confirmed separately.</p></section>}
       {filtered.length === 0 ? <div className="rounded-3xl border bg-white p-8 text-slate-500">{profiles.length ? "No influencers match those filters." : message}</div> : <div className="grid items-stretch gap-6 md:grid-cols-2 xl:grid-cols-3">{filtered.map((profile) => <InfluencerCard key={profile.id} profile={profile} onView={() => setSelected(profile)} chosen={shortlist.ids.includes(profile.id)} onToggle={()=>shortlist.toggle(profile.id)} />)}</div>}

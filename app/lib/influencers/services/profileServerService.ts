@@ -7,6 +7,11 @@ export async function editProfile(ctx: InfluencerContext, input: Record<string, 
   const existing = id ? await repository.findProfile(ctx,id) : null;
   if (existing && !ctx.isAdmin && !ownsProfile(existing,ctx.user)) throw new InfluencerError("You can edit only your own influencer profile.",403);
   const changes: Record<string,unknown> = profileChanges(input);
+  if(input.is_pinned!==undefined){
+    if(typeof input.is_pinned!=="boolean")throw new InfluencerError("Pin must be true or false.");
+    if(!ctx.isAdmin&&input.is_pinned!==(existing?.is_pinned??false))throw new InfluencerError("Only administrators can pin influencers.",403);
+    if(ctx.isAdmin)changes.is_pinned=input.is_pinned;
+  }
   if (!id) {
     if (!changes.full_name) throw new InfluencerError("Display name is required.");
     changes.user_id = ctx.isAdmin ? null : ctx.user.id;
