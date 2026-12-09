@@ -764,3 +764,5 @@ Validation is provided by contact-request-forwarding unit/service tests, browser
 Contact Request tracked responses: Studio rich text composer and history, secure website reply links, needs-reply indicators, durable send/retry state and service-only storage. Requires the contact_request_conversations migration. Direct inbox replies are not imported.
 
 Daily admin summary includes new website contacts and incoming website conversation replies, details/previews, scoped reporting-window queries, direct Studio conversation links and archive counts. No additional migration.
+
+Managed influencer collaborations: multi-creator shortlist, requirements/recommendation form, protected submission, private SDTV brief review, one linked invitation draft and tracked response links. Requires 20261208120000_managed_influencer_collaboration.sql. Existing daily contact digest and email configuration are reused.

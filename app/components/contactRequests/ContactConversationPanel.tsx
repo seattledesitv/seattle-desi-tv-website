@@ -1,4 +1,5 @@
 "use client";
+import InfluencerBriefReview from "../influencerBriefs/InfluencerBriefReview";
 import CommunicationEditor from "../influencers/CommunicationEditor";
 import ContactConversationHistory from "./ContactConversationHistory";
 import {useContactConversation} from "../../hooks/useContactConversation";
@@ -9,6 +10,7 @@ export default function ContactConversationPanel({requestId,onClose,onUpdated}:{
  {state.error&&<p role="alert" className="my-4 rounded-xl bg-red-50 p-3 text-red-800">{state.error}</p>}{state.notice&&<p role="status" className="my-4 rounded-xl bg-green-50 p-3 text-green-800">{state.notice}</p>}
  {state.loading?<p role="status" className="py-5">Loading conversation…</p>:state.conversation&&<>
  <div className="my-5 rounded-xl bg-slate-50 p-4"><p className="font-black">{state.conversation.request.name||"Contact"} · {state.conversation.request.email||"No email address"}</p><p className="text-sm">{state.conversation.request.interest}</p><p className="mt-3 whitespace-pre-wrap">{state.conversation.request.message}</p></div>
+ {state.conversation.request.interest?.includes("Influencer Coverage")&&<InfluencerBriefReview requestId={requestId}/>}
  <ContactConversationHistory messages={state.conversation.messages} busy={state.busy} onRetry={id=>void state.retry(id)}/>
  <fieldset disabled={state.busy||state.uncertain} className="mt-6 space-y-4"><legend className="text-xl font-black">Write a response</legend>
  <label className="block font-bold">Email subject<input value={state.subject} maxLength={200} onChange={event=>state.setSubject(event.target.value)} className="mt-2 w-full rounded-xl border p-3 font-normal"/></label>
