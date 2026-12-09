@@ -1,103 +1,39 @@
-import { Resend } from "resend";
-import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { resolveCurrentSite } from "../../lib/sites/siteResolver";
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
-
-function clean(value: unknown) {
-  return String(value || "").trim();
+import {Resend} from "resend";
+import {serverDatabase} from "../../lib/influencers/serverContext";
+import {resolveCurrentSite} from "../../lib/sites/siteResolver";
+import {influencerBriefRepository} from "../../lib/influencerBriefs/repositories/briefServerRepository";
+import {submitInfluencerBrief} from "../../lib/influencerBriefs/services/briefServerService";
+import {validateInfluencerBrief,briefContactMessage} from "../../lib/influencerBriefs/validation";
+import {escapeHandoffHtml} from "../../lib/contactRequests/forwarding";
+export async function GET(){
+ try{const site=await resolveCurrentSite();if(!site.id)throw Error();return Response.json({profiles:await influencerBriefRepository(serverDatabase(),site.id).publicCreators()},{headers:{"Cache-Control":"no-store"}});}
+ catch{return Response.json({error:"The influencer directory is temporarily unavailable. Please try again."},{status:503});}
 }
-
-function escapeHtml(value: string) {
-  return String(value || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/\"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
-
-export async function POST(req: Request) {
-  try {
-    const site = await resolveCurrentSite();
-    if (!site.id) return NextResponse.json({ success: false, error: "The current site is not configured." }, { status: 500 });
-    const body = await req.json();
-    const businessName = clean(body.businessName);
-    const contactName = clean(body.contactName);
-    const email = clean(body.email).toLowerCase();
-    const phone = clean(body.phone);
-    const website = clean(body.website);
-    const goal = clean(body.goal);
-    const preferredDate = clean(body.preferredDate);
-    const budget = clean(body.budget);
-    const notes = clean(body.notes);
-    const preferredInfluencer = clean(body.preferredInfluencer);
-
-    if (businessName.length < 2) return NextResponse.json({ success: false, error: "Business name is required." }, { status: 400 });
-    if (contactName.length < 2) return NextResponse.json({ success: false, error: "Contact name is required." }, { status: 400 });
-    if (!EMAIL_REGEX.test(email)) return NextResponse.json({ success: false, error: "Enter a valid email address." }, { status: 400 });
-    if ((goal + notes).length < 10) return NextResponse.json({ success: false, error: "Please share what influencer coverage you need." }, { status: 400 });
-
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
-    const supabase = createClient(supabaseUrl, supabaseKey);
-    const interest = "Influencer Coverage - Business";
-    const message = [
-      `Business: ${businessName}`,
-      website ? `Website/Social: ${website}` : "Website/Social: —",
-      preferredDate ? `Preferred date/timing: ${preferredDate}` : "Preferred date/timing: —",
-      budget ? `Budget/package: ${budget}` : "Budget/package: —",
-      preferredInfluencer ? `Preferred influencer: ${preferredInfluencer}` : "Preferred influencer: No preference",
-      "",
-      "Coverage Goal:",
-      goal || "—",
-      "",
-      "Additional Notes:",
-      notes || "—",
-    ].join("\n");
-
-    const { error: insertError } = await supabase.from("contact_requests").insert({
-      site_id: site.id,
-      name: `${contactName} - ${businessName}`,
-      email,
-      phone: phone || null,
-      interest,
-      message,
-      source: "influencer_coverage_request",
-      status: "new",
-    });
-
-    if (insertError) return NextResponse.json({ success: false, step: "db_insert", error: insertError.message }, { status: 500 });
-
-    if (!process.env.RESEND_API_KEY) return NextResponse.json({ success: true, step: "db_saved_email_skipped" });
-
-    const resend = new Resend(process.env.RESEND_API_KEY);
-    const fromAddress = process.env.CONTACT_EMAIL_FROM || process.env.RESEND_FROM_EMAIL || `${site.name} <onboarding@resend.dev>`;
-    const adminTo = process.env.CONTACT_EMAIL_TO || String(site.settings.contact_email || "seattledesitv@gmail.com");
-    const safeBusiness = escapeHtml(businessName);
-    const safeContact = escapeHtml(contactName);
-    const safeEmail = escapeHtml(email);
-    const safePhone = escapeHtml(phone);
-    const safeMessage = escapeHtml(message).replace(/\n/g, "<br />");
-
-    const adminEmail = await resend.emails.send({
-      from: fromAddress,
-      to: adminTo,
-      replyTo: `${safeContact} <${email}>`,
-      subject: `New Influencer Coverage Request: ${businessName}`,
-      html: `<h2>New Influencer Coverage Request</h2><p><b>Market:</b> ${escapeHtml(site.name)}</p><p><b>Business:</b> ${safeBusiness}</p><p><b>Contact:</b> ${safeContact}</p><p><b>Email:</b> ${safeEmail}</p><p><b>Phone:</b> ${safePhone || "—"}</p><p><b>Details:</b></p><p>${safeMessage}</p><p><a href="https://${site.primaryHostname}/studio/contact-requests">Open Contact Requests in Studio</a></p>`,
-    });
-
-    const autoReply = await resend.emails.send({
-      from: fromAddress,
-      to: email,
-      subject: "We received your SDTV influencer coverage request",
-      html: `<h2>Thank you for contacting ${escapeHtml(site.name)}</h2><p>Hi ${safeContact},</p><p>We received your influencer coverage request for <b>${safeBusiness}</b>.</p><p>Our team will review it and respond with next steps.</p><p>${escapeHtml(site.name)}<br/>Community • Culture • Connection</p>`,
-    });
-
-    return NextResponse.json({ success: true, step: "db_saved_email_sent", adminEmail, autoReply });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, step: "catch_error", error: error?.message || "Unknown error" }, { status: 500 });
+export async function POST(request:Request){
+ try{
+  const raw=await request.text();if(raw.length>30000)throw Error("This request is too large.");
+  const input=JSON.parse(raw);if(String(input.website_check||""))throw Error("Please refresh the form and try again.");
+  const values=validateInfluencerBrief(input);
+  const secret=process.env.TURNSTILE_SECRET_KEY;
+  if(!secret)return Response.json({success:false,error:"Request verification is temporarily unavailable. Please contact the SDTV team."},{status:503});
+  if(!input.captchaToken)throw Error("Please complete the human verification.");
+  const verification=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({secret,response:String(input.captchaToken)}),signal:AbortSignal.timeout(10000)});
+  const verified=await verification.json();if(!verified.success)throw Error("Human verification expired or failed. Please try again.");
+  const site=await resolveCurrentSite();if(!site.id)throw Error("The current market could not be resolved.");
+  const repository=influencerBriefRepository(serverDatabase(),site.id),saved=await submitInfluencerBrief(repository,values);
+  // Best-effort notifications are attempted once; the durable request is always available in Studio and the daily digest.
+  if(process.env.RESEND_API_KEY&&(await repository.claimNotification(saved.id)).length){
+   try{
+    const stored=await repository.get(saved.id);if(!stored)throw Error();
+    const resend=new Resend(process.env.RESEND_API_KEY),from=process.env.CONTACT_EMAIL_FROM||process.env.RESEND_FROM_EMAIL||"Seattle Desi TV <updates@seattledesitv.com>";
+    const message=briefContactMessage(stored.brief,stored.selected_profiles.map(row=>row.full_name));
+    const link="https://"+site.primaryHostname+"/studio/contact-requests?request="+saved.id;
+    await Promise.all([
+     resend.emails.send({from,to:process.env.CONTACT_EMAIL_TO||String(site.settings.contact_email||"seattledesitv@gmail.com"),replyTo:stored.brief.email,subject:("New collaboration request: "+stored.brief.businessName).replace(/[\r\n]/g," "),html:"<h2>New SDTV collaboration request</h2><p>"+escapeHandoffHtml(message).replaceAll("\n","<br>")+'</p><p><a href="'+link+'">Review request in Studio</a></p>'},{idempotencyKey:"collaboration-admin-"+saved.id}),
+     resend.emails.send({from,to:stored.brief.email,subject:"We received your SDTV collaboration request",html:"<h2>Thank you, "+escapeHandoffHtml(stored.brief.contactName)+"</h2><p>SDTV received your requirements for "+escapeHandoffHtml(stored.brief.businessName)+". Our team will review the brief and coordinate next steps.</p><p>Selecting influencers does not confirm their availability or a booking. We have not sent your request directly to creators.</p><p>Reference: "+saved.id+"</p>"},{idempotencyKey:"collaboration-receipt-"+saved.id}),
+    ]);
+   }catch{ /* Saving the brief must not fail when a notification provider is unavailable. */ }
   }
+  return Response.json({success:true,reference:saved.id});
+ }catch(error){return Response.json({success:false,error:error instanceof Error?error.message:"Your request could not be saved. Please try again."},{status:400});}
 }
