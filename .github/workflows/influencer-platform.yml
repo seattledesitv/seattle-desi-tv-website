@@ -3,7 +3,7 @@ on:
   push:
     branches: [codex/influencer-profiles-and-communications]
   pull_request:
-    paths: ["app/**", "tests/**", "supabase/migrations/20261206150000_influencer_profiles_and_communications.sql", ".github/workflows/influencer-platform.yml", "supabase/migrations/20261206200000_contact_request_conversations.sql"]
+    paths: ["app/**", "tests/**", "supabase/migrations/20261206150000_influencer_profiles_and_communications.sql", ".github/workflows/influencer-platform.yml", "supabase/migrations/20261206200000_contact_request_conversations.sql", "supabase/migrations/20261208120000_managed_influencer_collaboration.sql"]
 permissions:
   contents: read
 concurrency:
@@ -38,8 +38,9 @@ jobs:
           psql -h localhost -U postgres -d influencer_tests -v ON_ERROR_STOP=1 -f tests/event-pinning.sql
           psql -h localhost -U postgres -d influencer_tests -v ON_ERROR_STOP=1 -f tests/influencer-communications.sql
           psql -h localhost -U postgres -d influencer_tests -v ON_ERROR_STOP=1 -f tests/contact-request-conversations.sql
+          psql -h localhost -U postgres -d influencer_tests -v ON_ERROR_STOP=1 -f tests/managed-influencer-requests.sql
       - run: npm ci
-      - run: npx tsx --test tests/influencer-communications.test.ts tests/event-listing-order.test.ts tests/contact-request-forwarding.test.ts tests/contact-onboarding-completion.test.ts tests/contact-conversation.test.ts tests/contact-digest.test.ts
+      - run: npx tsx --test tests/influencer-communications.test.ts tests/event-listing-order.test.ts tests/contact-request-forwarding.test.ts tests/contact-onboarding-completion.test.ts tests/contact-conversation.test.ts tests/contact-digest.test.ts tests/managed-influencer-requests.test.ts
       - name: Lint influencer modules and browser fixtures
         run: npx eslint app/lib/influencers app/hooks/useInfluencerProfiles.ts app/hooks/useInfluencerCommunications.ts app/components/influencers app/api/influencers app/api/webhooks/influencer-email app/api/cron/influencer-emails app/studio/influencers app/studio/influencer-communications app/my-influencer-profile app/my-influencer-communications tests
       - name: Lint existing sign-in route without changing its legacy rules
@@ -50,6 +51,10 @@ jobs:
         run: npx eslint app/studio/contact-requests/page.tsx --rule "@typescript-eslint/no-explicit-any:off" --rule "react-hooks/set-state-in-effect:off"
       - name: Lint contact activity digest
         run: npx eslint app/lib/adminDigest/contactActivity.ts app/lib/adminDigest/repositories/contactActivityRepository.ts app/lib/adminDigest/services/adminDigestService.ts app/lib/adminDigest/types.ts app/lib/adminDigest/server.ts app/components/adminDigest/ActivityReport.tsx
+      - name: Lint managed influencer requests
+        run: npx eslint app/lib/influencerBriefs app/hooks/useInfluencerShortlist.ts app/hooks/useInfluencerBriefForm.ts app/hooks/useInfluencerBriefReview.ts app/components/influencerBriefs app/api/influencer-coverage-request app/api/studio/influencer-briefs app/influencer-coverage-request
+      - name: Lint existing directory with its existing effect behavior
+        run: npx eslint app/influencers/page.tsx --rule "react-hooks/set-state-in-effect:off"
       - run: npx tsc --noEmit
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test

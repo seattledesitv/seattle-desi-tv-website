@@ -1,0 +1,43 @@
+import {test,expect} from "@playwright/test";
+const profiles=[{id:"11111111-1111-1111-1111-111111111111",full_name:"Asha Creator",city:"Seattle",niche:"Food",collaboration_available:true},{id:"22222222-2222-2222-2222-222222222222",full_name:"Ravi Creator",city:"Bellevue",niche:"Culture",collaboration_available:true},{id:"33333333-3333-3333-3333-333333333333",full_name:"Unavailable Creator",collaboration_available:false}];
+test("visitor shortlist persists into requirements and submits to SDTV with canonical IDs",async({page})=>{
+ let submitted:Record<string,unknown>|undefined;
+ await page.route("**/api/influencer-coverage-request",route=>{if(route.request().method()==="GET")return route.fulfill({json:{profiles}});submitted=route.request().postDataJSON();return route.fulfill({json:{success:true,reference:"55555555-aaaa-aaaa-aaaa-555555555555"}});});
+ await page.goto("/managed-shortlist-preview");
+ await page.getByRole("button",{name:"Select Asha Creator"}).click();
+ await page.getByRole("button",{name:"Select Ravi Creator"}).click();
+ await expect(page.getByRole("status")).toContainText("2 selected");
+ await expect(page.getByRole("button",{name:"Select Unavailable Creator"})).toBeDisabled();
+ await page.getByRole("link",{name:"Share requirements with SDTV"}).click();
+ await expect(page.getByRole("checkbox",{name:"Select Asha Creator"})).toBeChecked();
+ await expect(page.getByRole("checkbox",{name:"Select Ravi Creator"})).toBeChecked();
+ await expect(page.getByText("Selecting influencers does not confirm availability",{exact:false})).toBeVisible();
+ await page.getByLabel("Business / organization name").fill("Local Restaurant");
+ await page.getByLabel("Your name").fill("Business Owner");
+ await page.getByLabel("Email",{exact:false}).fill("business@example.com");
+ await page.getByLabel("Campaign location").fill("Seattle");
+ await page.getByLabel("Preferred dates / timing").fill("Next month");
+ await page.getByLabel("Campaign goal").fill("Introduce our new restaurant to local customers");
+ await page.getByLabel("Expected deliverables").fill("One reel and three stories");
+ await page.getByRole("button",{name:"Verify test form"}).click();
+ await page.getByRole("button",{name:"Send requirements to SDTV"}).click();
+ await expect(page.getByRole("status")).toContainText("Your request was received");
+ expect(submitted?.selected_ids).toEqual(profiles.slice(0,2).map(row=>row.id));
+ expect(submitted?.captchaToken).toBe("test-verification-token");
+ expect(submitted).not.toHaveProperty("influencer_emails");
+});
+test("help-me-choose works without selecting creators",async({page})=>{
+ await page.route("**/api/influencer-coverage-request",route=>route.fulfill({json:{profiles}}));
+ await page.goto("/managed-request-preview");
+ await expect(page.getByRole("checkbox",{name:"Help me choose suitable influencers"})).toBeChecked();
+ await expect(page.getByRole("button",{name:"Send requirements to SDTV"})).toBeDisabled();
+ await expect(page.getByRole("checkbox",{name:"Select Unavailable Creator"})).toBeDisabled();
+});
+test("SDTV prepares a draft without sending creator emails",async({page})=>{
+ await page.goto("/managed-review-preview");
+ await expect(page.getByRole("checkbox",{name:"Invite Asha Creator"})).toBeChecked();
+ await page.getByRole("button",{name:"Prepare invitation draft"}).click();
+ await expect(page.getByText("draft ready — not sent",{exact:false})).toBeVisible();
+ await expect(page.getByRole("link",{name:"Review invitation draft"})).toHaveAttribute("href","/studio/influencer-communications?draft=draft-id");
+ await expect(page.getByRole("button",{name:/Send.*email/})).toHaveCount(0);
+});

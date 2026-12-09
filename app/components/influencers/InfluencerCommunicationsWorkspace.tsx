@@ -1,6 +1,6 @@
 "use client";
 import { influencerLoginLink } from "../../lib/influencers/communicationLinks";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useInfluencerCommunications } from "../../hooks/useInfluencerCommunications";
 import InfluencerCommunicationComposer from "./InfluencerCommunicationComposer";
 import InfluencerConversation from "./InfluencerConversation";
@@ -8,6 +8,7 @@ import { blankDraft,type Draft } from "../../lib/influencers/communicationTypes"
 export default function InfluencerCommunicationsWorkspace({admin=false}:{admin?:boolean}){
  const data=useInfluencerCommunications(),[composer,setComposer]=useState<Draft|null|false>(false),[search,setSearch]=useState(""),[status,setStatus]=useState("");
  const workspace=data.data;
+ useEffect(()=>{if(!admin||!workspace?.isSuper)return;const id=new URLSearchParams(window.location.search).get("draft");const draft=workspace.drafts.find(row=>row.id===id);if(!draft)return;const timer=setTimeout(()=>setComposer(draft),0);return()=>clearTimeout(timer);},[admin,workspace]);
  const threads=(workspace?.conversations||[]).filter(t=>(!search||`${t.subject} ${t.recipient_name}`.toLowerCase().includes(search.toLowerCase()))&&(!status||t.response_status===status));
  const pending=workspace?.deliveries.filter(d=>d.state==="queued"||d.state==="sending")||[];
  return <div className="mx-auto max-w-7xl px-6 py-10"><div className="flex flex-wrap justify-between gap-4"><div><h1 className="text-4xl font-black">{admin?"Influencer Communications":"My Communications"}</h1><p className="mt-3 text-slate-300">{admin?"Send private outreach, collect responses, and keep each conversation in one place.":"Messages, collaboration opportunities, rate requests and policy updates from SDTV."}</p></div><a href={admin?"/studio/influencers":"/my-influencer-profile"} className="h-fit rounded-xl border border-white/30 px-4 py-3">{admin?"Manage influencers":"Edit my profile & preferences"}</a></div>

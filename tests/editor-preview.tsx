@@ -1,3 +1,10 @@
+import InfluencerBriefForm from "../app/components/influencerBriefs/InfluencerBriefForm";
+import InfluencerBriefReview from "../app/components/influencerBriefs/InfluencerBriefReview";
+import {useInfluencerBriefForm} from "../app/hooks/useInfluencerBriefForm";
+import {useInfluencerShortlist} from "../app/hooks/useInfluencerShortlist";
+import {InfluencerBriefService} from "../app/lib/influencerBriefs/services/briefClientService";
+import {emptyInfluencerBrief} from "../app/lib/influencerBriefs/types";
+import type {PublicCreator} from "../app/lib/influencerBriefs/types";
 import ContactConversationPanel from "../app/components/contactRequests/ContactConversationPanel";
 import PublicContactConversationPage from "../app/contact-conversation/page";
 import {ContactConversationService} from "../app/lib/contactRequests/services/conversationClientService";
@@ -115,4 +122,21 @@ function ContactConversationPreview(){
  return <main className="mx-auto max-w-4xl p-5"><button onClick={()=>{conversationFixtureFail=true;}}>Simulate interrupted send</button><ContactConversationPanel requestId={conversationRequestId} onClose={()=>{}} onUpdated={()=>{}}/></main>;
 }
 
-createRoot(document.getElementById("root")!).render(location.pathname === "/contact-conversation-preview" ? <ContactConversationPreview/> : location.pathname === "/contact-reply-preview" ? <PublicContactConversationPage/> : location.pathname === "/contact-forward-preview" ? <ContactForwardPreview /> : location.pathname === "/influencer-preview" ? <InfluencerPreview /> : location.pathname === "/event-order" ? <EventOrderPreview /> : location.pathname === "/pinning" ? <PinPreview /> : location.pathname === "/attachments" ? <AttachmentPreview /> : location.pathname === "/gallery" ? <GalleryPreview /> : <Preview />);
+
+const managedCreators:PublicCreator[]=[{id:"11111111-1111-1111-1111-111111111111",full_name:"Asha Creator",city:"Seattle",niche:"Food",collaboration_available:true},{id:"22222222-2222-2222-2222-222222222222",full_name:"Ravi Creator",city:"Bellevue",niche:"Culture",collaboration_available:true},{id:"33333333-3333-3333-3333-333333333333",full_name:"Unavailable Creator",collaboration_available:false}];
+const managedSite={id:"test-site",code:"sea",slug:"seattle",name:"Seattle Desi TV",shortName:"SDTV",city:"Seattle",stateCode:"WA",timezone:"America/Los_Angeles",status:"active" as const,settings:{},hostname:"localhost",primaryHostname:"seattledesitv.com",source:"fallback" as const};
+function ManagedShortlistPreview(){
+ const shortlist=useInfluencerShortlist(managedCreators,true);
+ return <main><h1>Choose creators</h1>{managedCreators.map(row=><button key={row.id} disabled={!row.collaboration_available} aria-pressed={shortlist.ids.includes(row.id)} onClick={()=>shortlist.toggle(row.id)}>Select {row.full_name}</button>)}<p role="status">{shortlist.ids.length} selected</p><a href={shortlist.href.replace("/influencer-coverage-request","/managed-request-preview")}>Share requirements with SDTV</a></main>;
+}
+function ManagedRequestPreview(){
+ const state=useInfluencerBriefForm();
+ return <InfluencerBriefForm values={state.values} profiles={state.profiles} ready={state.ready} saving={state.saving} error={state.error||state.shortlist.error} reference={state.reference} onSet={state.set} onToggle={state.shortlist.toggle} onSubmit={()=>void state.submit()} verification={<button type="button" onClick={()=>state.setToken("test-verification-token")}>Verify test form</button>}/>;
+}
+let managedDraftReady=false;
+if(location.pathname==="/managed-review-preview"){
+ InfluencerBriefService.review=async()=>({brief:{request_id:"55555555-aaaa-aaaa-aaaa-555555555555",site_id:"test-site",brief:{...emptyInfluencerBrief(),businessName:"Local Business",goal:"Campaign goal",helpChoose:true},selected_profiles:[{id:managedCreators[0].id,full_name:managedCreators[0].full_name}],communication_id:managedDraftReady?"draft-id":null,created_at:new Date().toISOString()},canInvite:true,profiles:managedCreators.filter(row=>row.collaboration_available).map(row=>({...row,status:"approved",email:"private@example.com",site_id:"test-site",user_id:null})) as InfluencerProfile[],communication:managedDraftReady?{id:"draft-id",state:"draft",subject:"Opportunity",selected_ids:[managedCreators[0].id]}:null,responses:[]});
+ InfluencerBriefService.prepare=async()=>{managedDraftReady=true;return {id:"draft-id"};};
+}
+
+createRoot(document.getElementById("root")!).render(location.pathname === "/managed-shortlist-preview" ? <SiteProvider site={managedSite}><ManagedShortlistPreview/></SiteProvider> : location.pathname === "/managed-request-preview" ? <SiteProvider site={managedSite}><ManagedRequestPreview/></SiteProvider> : location.pathname === "/managed-review-preview" ? <InfluencerBriefReview requestId="55555555-aaaa-aaaa-aaaa-555555555555"/> : location.pathname === "/contact-conversation-preview" ? <ContactConversationPreview/> : location.pathname === "/contact-reply-preview" ? <PublicContactConversationPage/> : location.pathname === "/contact-forward-preview" ? <ContactForwardPreview /> : location.pathname === "/influencer-preview" ? <InfluencerPreview /> : location.pathname === "/event-order" ? <EventOrderPreview /> : location.pathname === "/pinning" ? <PinPreview /> : location.pathname === "/attachments" ? <AttachmentPreview /> : location.pathname === "/gallery" ? <GalleryPreview /> : <Preview />);
