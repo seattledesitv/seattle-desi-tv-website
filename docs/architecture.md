@@ -347,3 +347,5 @@ A handoff includes up to 50 selected requests and 10 selected team-directory rec
 Contact Requests now use private conversations and a durable per-message email queue. Admin and secure-link routes call services and repositories; service-only SQL transactions handle idempotent enqueue/replies, leases and provider acceptance. Reply links expire after 30 days and are market-scoped. See contact-request-conversations.md.
 
 Managed influencer requests extend the public directory and existing coverage request form. Public-safe creator data and server-canonical selections feed a private brief linked to Contact Requests. Super admin review creates one draft in the existing Influencer Communications system; submission never contacts creators directly. See managed-influencer-requests.md.
+
+Influencer directory ordering uses one shared pinned-first comparator across server/public/admin views, safe public ordering metadata, a service-only per-market default setting and existing admin profile saves for pins/positions. See influencer-directory-ordering.md.
