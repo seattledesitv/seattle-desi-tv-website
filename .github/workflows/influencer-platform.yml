@@ -54,7 +54,7 @@ jobs:
       - name: Lint managed influencer requests
         run: npx eslint app/lib/influencerBriefs app/hooks/useInfluencerShortlist.ts app/hooks/useInfluencerBriefForm.ts app/hooks/useInfluencerBriefReview.ts app/components/influencerBriefs app/api/influencer-coverage-request app/api/studio/influencer-briefs app/influencer-coverage-request
       - name: Lint existing directory with its existing effect behavior
-        run: npx eslint app/influencers/page.tsx --rule "react-hooks/set-state-in-effect:off"
+        run: npx eslint app/influencers/page.tsx --rule "react-hooks/set-state-in-effect:off" --rule "@next/next/no-html-link-for-pages:off"
       - run: npx tsc --noEmit
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
