@@ -20,6 +20,7 @@ export type InfluencerProfile = {
   created_at: string;
   updated_at: string;
   display_order?: number;
+  is_pinned?: boolean;
   receive_announcements?: boolean;
   receive_collaborations?: boolean;
   email_suppressed?: boolean;

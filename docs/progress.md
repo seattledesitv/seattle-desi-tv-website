@@ -766,3 +766,5 @@ Contact Request tracked responses: Studio rich text composer and history, secure
 Daily admin summary includes new website contacts and incoming website conversation replies, details/previews, scoped reporting-window queries, direct Studio conversation links and archive counts. No additional migration.
 
 Managed influencer collaborations: multi-creator shortlist, requirements/recommendation form, protected submission, private SDTV brief review, one linked invitation draft and tracked response links. Requires 20261208120000_managed_influencer_collaboration.sql. Existing daily contact digest and email configuration are reused.
+
+Influencer order controls: quick pins and manual positions, saved market default (manual/followers/name/newest), consistent pinned-first public overrides and stored follower-count parsing. Requires 20261208150000_influencer_directory_pinning.sql; no mail or social API changes.
